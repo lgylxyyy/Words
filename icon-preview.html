@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<title>Words 设置页布局预览</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"MiSans",sans-serif;padding:32px;max-width:400px;margin:0 auto;
+  --bg:#F5F5F5;--card:#FFF;--text:#1D1D1F;--text2:#86868B;--border:#F2F2F7;--gray:#C7C7CC;
+  --blue:#007AFF;--green:#34C759;--orange:#FF9500;--purple:#AF52DE;--dkgray:#8E8E93;--red:#FF3B30;
+  background:var(--bg);color:var(--text)}
+body.dark{
+  --bg:#000;--card:#1C1C1E;--text:#F5F5F7;--text2:#98989D;--border:#2C2C2E;--gray:#636366;
+  --blue:#0A84FF;--green:#30D158;--orange:#FF9F0A;--purple:#BF5AF2;--dkgray:#636366;--red:#FF453A}
+h1{font-size:20px;margin-bottom:24px}
+.toggle{position:fixed;top:20px;right:20px;padding:8px 16px;border-radius:20px;border:1px solid var(--gray);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;z-index:100}
+.card{background:var(--card);border-radius:20px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.row{display:flex;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border);gap:12px}
+.row:last-child{border-bottom:none}
+.ri{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;flex-shrink:0}
+.rt{flex:1}
+.rl{font-size:16px}
+.rd{font-size:12px;color:var(--text2);margin-top:2px}
+.rr{color:var(--gray)}
+.bb{background:var(--blue)}.bo{background:var(--orange)}.bg{background:var(--green)}.bp{background:var(--purple)}.bk{background:var(--dkgray)}
+.sec{margin-top:28px}
+.st{font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:bold}
+.sp{background:var(--card);border-radius:16px;padding:16px 20px;margin-top:8px;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.sp h3{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.si{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.si:last-child{border-bottom:none}
+.sl{font-size:15px}
+.sv{font-size:14px;color:var(--blue)}
+.sd{font-size:12px;color:var(--text2)}
+.note{font-size:12px;color:var(--text2);margin-top:20px;line-height:1.6}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.cb-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+</style></head><body>
+
+<button class="toggle" onclick="document.body.classList.toggle('dark');this.textContent=document.body.classList.contains('dark')?'浅色模式':'深色模式'">深色模式</button>
+<h1>设置</h1>
+<div class="card">
+<div class="row"><div class="ri bb"><img src="miuix-svgs/Translate.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">词书管理</div><div class="rd">导入和管理背诵词书</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div>
+<div class="card">
+<div class="row"><div class="ri bg"><img src="miuix-svgs/Playlist.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">每次学习组数</div><div class="rd">当前：20 组/次</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="row"><div class="ri bp"><img src="miuix-svgs/Tune.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">默认学习模式</div><div class="rd">当前：阅读</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="row"><div class="ri bo"><img src="miuix-svgs/VolumeUp.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">发音设置</div><div class="rd">当前：美式发音</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div>
+<div class="card">
+<div class="row"><div class="ri bo"><img src="miuix-svgs/Favorites.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">生词本</div><div class="rd">管理和背诵收藏的单词</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div>
+<div class="card">
+<div class="row"><div class="ri bk"><img src="miuix-svgs/Theme.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">深色模式</div><div class="rd">跟随系统</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div>
+<div class="card">
+<div class="row"><div class="ri bb"><img src="miuix-svgs/Info.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">关于</div><div class="rd">Words v1.0.0 · 安遥 Justup No.</div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div>
+<div class="sec"><h2 class="st">词书管理 → 二级页面</h2>
+<div class="sp">
+<h3><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 词书管理</h3>
+<div class="si"><div style="display:flex;align-items:center;gap:10px"><img src="miuix-svgs/Notes.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"><div><div class="sl">CET-4 核心词汇</div><div class="sd">120 组 · 已学习 45 组</div></div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="si"><div style="display:flex;align-items:center;gap:10px"><img src="miuix-svgs/Notes.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"><div><div class="sl">GRE 词汇精选</div><div class="sd">80 组 · 未开始</div></div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="si"><div style="display:flex;align-items:center;gap:10px"><img src="miuix-svgs/Notes.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"><div><div class="sl">第二章基础词汇</div><div class="sd">35 组 · 已学习 35 组</div></div></div><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div style="padding:12px 0"><div class="row"><div class="ri bg"><img src="miuix-svgs/ConvertFile.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></div><div class="rt"><div class="rl">导入词书</div><div class="rd">支持 .xlsx / .xls 格式</div></div><div class="rr"></div></div></div>
+</div></div>
+<div class="sec"><h2 class="st">学习设置 → 二级页面</h2>
+<div class="sp">
+<h3><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 学习设置</h3>
+<div class="si"><span class="sl">每次学习组数</span><span class="sv">20 组</span></div>
+<div class="si"><span class="sl">默认学习模式</span><span class="sv">阅读</span></div>
+<div class="si"><span class="sl">发音口音</span><span class="sv">美式</span></div>
+<div class="si"><span class="sl">自动发音</span><div style="width:20px;height:20px;border-radius:50%;background:var(--blue)"></div></div>
+</div></div>
+<div class="sec"><h2 class="st">生词本 → 普通模式</h2>
+<div class="sp">
+<div class="si" style="border:none;padding:4px 0"><h3 style="margin:0"><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 生词本</h3><div class="topbar-right"><img src="miuix-svgs/More.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="si"><div><div class="sl">abandon</div><div class="sd">/əˈbændən/ · v.放弃，抛弃</div></div></div>
+<div class="si"><div><div class="sl">elaborate</div><div class="sd">/ɪˈlæbərət/ · adj.精心制作的</div></div></div>
+<div class="si"><div><div class="sl">accommodate</div><div class="sd">/əˈkɒmədeɪt/ · v.容纳；适应</div></div></div>
+</div></div>
+<div class="sec"><h2 class="st">生词本 → 编辑模式</h2>
+<div class="sp">
+<div class="si" style="border:none;padding:4px 0"><h3 style="margin:0"><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 生词本</h3><div class="topbar-right"><span style="display:flex;align-items:center;gap:14px"><span style="display:flex;align-items:center;gap:4px;font-size:14px"><img src="miuix-svgs/Delete.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"> 删除</span><img src="miuix-svgs/SelectAll.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"></span></div></div>
+<div class="cb-row"><span class="sl">abandon</span><div style="display:flex;align-items:center;gap:12px"><span class="sd">/əˈbændən/</span><img src="miuix-svgs/CheckboxChecked.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="cb-row"><span class="sl">elaborate</span><div style="display:flex;align-items:center;gap:12px"><span class="sd">/ɪˈlæbərət/</span><img src="miuix-svgs/CheckboxEmpty.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="cb-row"><span class="sl">accommodate</span><div style="display:flex;align-items:center;gap:12px"><span class="sd">/əˈkɒmədeɪt/</span><img src="miuix-svgs/CheckboxEmpty.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"></div></div>
+</div></div>
+<div class="sec"><h2 class="st">生词本 → 删除确认弹窗</h2>
+<div class="sp" style="position:relative;min-height:300px">
+<div class="si" style="border:none;padding:4px 0"><h3 style="margin:0"><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 生词本</h3><div class="topbar-right"><span style="display:flex;align-items:center;gap:14px"><span style="display:flex;align-items:center;gap:4px;font-size:14px"><img src="miuix-svgs/Delete.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"> 删除</span><img src="miuix-svgs/SelectAll.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"></span></div></div>
+<div style="position:absolute;inset:0;background:rgba(0,0,0,0.4);border-radius:16px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:20px">
+<div style="background:var(--card);border-radius:20px 20px 16px 16px;padding:24px 20px;width:calc(100% - 32px);text-align:center">
+<div style="font-size:16px;font-weight:bold;margin-bottom:8px">确认删除</div>
+<div style="font-size:14px;color:var(--text2);margin-bottom:20px">确定要删除选中的单词吗？</div>
+<div style="display:flex;gap:12px">
+<button style="flex:1;padding:12px;border-radius:12px;border:none;font-size:15px;background:var(--border);color:var(--text)">取消</button>
+<button style="flex:1;padding:12px;border-radius:12px;border:none;font-size:15px;background:var(--red);color:#FFF">删除</button>
+</div></div></div></div></div>
+<div class="sec"><h2 class="st">深色模式 → 二级页面</h2>
+<div class="sp">
+<h3><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 深色模式</h3>
+<div style="background:var(--border);border-radius:16px;padding:4px;margin-top:8px">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;"><span style="font-size:15px;color:var(--text)">关闭</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;background:var(--card);"><span style="font-size:15px;color:var(--blue)">跟随系统</span><span style="color:var(--blue);font-size:18px">✓</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;"><span style="font-size:15px;color:var(--text)">开启</span></div>
+</div></div></div>
+<div class="sec"><h2 class="st">关于 → 二级页面</h2>
+<div class="sp">
+<h3><img src="miuix-svgs/Back.svg" width="20" height="20" style="display:inline-block;vertical-align:middle"> 关于</h3>
+<div style="text-align:center;padding:20px 0"><div style="font-size:28px;font-weight:bold;margin-bottom:4px">Words</div><div style="font-size:14px;color:var(--text2)">v1.0.0</div></div>
+<div class="si"><span class="sl">GitHub 仓库</span><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+<div class="si"><span class="sl">作者</span><span class="sv">安遥 Justup No.</span></div>
+<div class="si"><span class="sl">开源许可</span><div class="rr"><img src="miuix-svgs/ChevronForward.svg" width="16" height="16" style="display:inline-block;vertical-align:middle"></div></div>
+</div></div>
+<div class="sec"><h2 class="st">底部导航栏</h2>
+<div style="background:#E8E8ED;border-radius:28px;padding:12px 20px;display:flex;justify-content:space-around;align-items:center">
+<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><img src="miuix-svgs/Home.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"><span style="font-size:11px;color:#007AFF">首页</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><img src="miuix-svgs/Recent.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"><span style="font-size:11px;color:#86868B">统计</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><img src="miuix-svgs/SettingsFilled.svg" width="22" height="22" style="display:inline-block;vertical-align:middle"><span style="font-size:11px;color:#86868B">设置</span></div>
+</div></div>
+<div class="sec"><h2 class="st">全部图标</h2>
+<div style="background:var(--card);border-radius:16px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+<tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:8px 0;color:var(--text2)">用途</th><th style="text-align:left;padding:8px 0;color:var(--text2)">图标</th><th style="text-align:left;padding:8px 0;color:var(--text2)">名称</th></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">底部导航-首页</td><td style="padding:6px 0"><img src="miuix-svgs/Home.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Home</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">底部导航-统计</td><td style="padding:6px 0"><img src="miuix-svgs/Recent.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Recent</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">底部导航-设置</td><td style="padding:6px 0"><img src="miuix-svgs/SettingsFilled.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">SettingsFilled</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">首页-学习</td><td style="padding:6px 0"><img src="miuix-svgs/Edit.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Edit</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">首页-复习</td><td style="padding:6px 0"><img src="miuix-svgs/Refresh.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Refresh</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">收藏</td><td style="padding:6px 0"><img src="miuix-svgs/Favorites.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Favorites</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">已收藏</td><td style="padding:6px 0"><img src="miuix-svgs/FavoritesFill.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">FavoritesFill</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">发音</td><td style="padding:6px 0"><img src="miuix-svgs/VolumeUp.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">VolumeUp</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">搜索</td><td style="padding:6px 0"><img src="miuix-svgs/Search.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Search</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">清除</td><td style="padding:6px 0"><img src="miuix-svgs/Close.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Close</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">复制</td><td style="padding:6px 0"><img src="miuix-svgs/Copy.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Copy</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">箭头</td><td style="padding:6px 0"><img src="miuix-svgs/ChevronForward.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">ChevronForward</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">返回</td><td style="padding:6px 0"><img src="miuix-svgs/Back.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Back</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">添加</td><td style="padding:6px 0"><img src="miuix-svgs/Add.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Add</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">More菜单</td><td style="padding:6px 0"><img src="miuix-svgs/More.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">More</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">删除</td><td style="padding:6px 0"><img src="miuix-svgs/Delete.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Delete</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">全选</td><td style="padding:6px 0"><img src="miuix-svgs/SelectAll.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">SelectAll</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">复选框(空)</td><td style="padding:6px 0"><img src="miuix-svgs/CheckboxEmpty.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">CheckboxEmpty</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">复选框(选中)</td><td style="padding:6px 0"><img src="miuix-svgs/CheckboxChecked.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">CheckboxChecked</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-词书管理</td><td style="padding:6px 0"><img src="miuix-svgs/Translate.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Translate</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-更换词书</td><td style="padding:6px 0"><img src="miuix-svgs/ConvertFile.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">ConvertFile</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-每次学习组数</td><td style="padding:6px 0"><img src="miuix-svgs/Playlist.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Playlist</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-默认学习模式</td><td style="padding:6px 0"><img src="miuix-svgs/Tune.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Tune</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-发音</td><td style="padding:6px 0"><img src="miuix-svgs/VolumeUp.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">VolumeUp</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-生词本</td><td style="padding:6px 0"><img src="miuix-svgs/Favorites.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Favorites</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-深色模式</td><td style="padding:6px 0"><img src="miuix-svgs/Theme.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Theme</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">设置-关于</td><td style="padding:6px 0"><img src="miuix-svgs/Info.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Info</td></tr>
+<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 0">词书列表项</td><td style="padding:6px 0"><img src="miuix-svgs/Notes.svg" width="18" height="18" style="display:inline-block;vertical-align:middle"></td><td style="padding:6px 0;color:var(--text2)">Notes</td></tr>
+</table></div></div>
+<div class="note"><strong>点击右上角按钮切换深色/浅色模式</strong></div>
+</body></html>
