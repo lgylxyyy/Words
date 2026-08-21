@@ -23,7 +23,7 @@
 ## 二、技术栈
 - 语言：Kotlin
 - UI 框架：Jetpack Compose + MIUIX（top.yukonga.miuix.kmp:miuix）
-- 图标库：Compose Icons - Tabler Icons（br.com.devsrsouza.compose.icons:tabler-icons:1.1.1）
+- 图标库：MIUIX Icons（top.yukonga.miuix.kmp:miuix-icons:latest）—— 156 个图标，5 种粗细（Light/Normal/Regular/Medium/Demibold），与 MIUIX 组件风格完全统一
 - 架构模式：MVVM + Repository
 - 本地存储：Room 数据库
 - 异步框架：Kotlin Coroutines + Flow
@@ -265,7 +265,7 @@ Modifier.clickable(
 #### 可选中组件反馈：仅选中/未选中两个状态
 - 适用于：底部胶囊导航 Tab、模式选择器选项、星标收藏按钮、选项卡片等
 - 选中态与未选中态仅通过颜色、字重、图标填充方式区分，不叠加任何涟漪或按压变形
-- 星标按钮示例：未加入生词本 = 空心星（TablerIcons.Star，灰色描边）；已加入 = 实心星（填充 #FF9500），状态切换带 150ms 交叉淡化
+- 星标按钮示例：未加入生词本 = 空心星（MiuixIcons.Favorites，灰色描边）；已加入 = 实心星（MiuixIcons.FavoritesFill，填充 #FF9500），状态切换带 150ms 交叉淡化
 
 #### 一致性要求
 - 同类型组件或功能的动画必须完全一致：所有按钮共用同一个 pressScale 参数（0.96f / 150ms），所有胶囊滑动选择器共用同一套弹性拉伸动画参数，禁止页面之间各自定义不同的反馈参数
@@ -422,7 +422,7 @@ fun slideOutToLeft(): ExitTransition =
 ```
 ┌────────────────────────────────────────┐
 │                                        │
-│    【 首页 】 【 统计 】 【 设置 】       │  ← 大胶囊容器（浅灰，圆角28dp）
+│    【 开始 】 【 统计 】 【 设置 】       │  ← 大胶囊容器（浅灰，圆角28dp）
 │    ━━━━━━                              │  ← 内嵌高亮块（白色，弹性拉伸滑动）
 └────────────────────────────────────────┘
 ```
@@ -437,9 +437,9 @@ fun CapsuleNavigationBar(
     onTabSelected: (Int) -> Unit
 ) {
     val tabs = listOf(
-        Triple(0, "首页", TablerIcons.Home),
-        Triple(1, "统计", TablerIcons.ChartBar),
-        Triple(2, "设置", TablerIcons.Settings)
+        Triple(0, "开始", MiuixIcons.Play),
+        Triple(1, "统计", MiuixIcons.SelectAll),
+        Triple(2, "设置", MiuixIcons.Settings)
     )
     BoxWithConstraints(
         modifier = Modifier
@@ -526,10 +526,10 @@ fun CapsuleNavigationBar(
 │     当前词书：CET-4 核心   │  ← v4.1：显示当前活跃词书名称（点击可切换）
 │                          │
 │      【学习】             │  ← 大按钮，居中
-│      （TablerIcons.Book） │
+│      （MiuixIcons.Notes） │
 │                          │
 │      【复习】             │  ← 大按钮，居中
-│      （TablerIcons.Refresh）│
+│      （MiuixIcons.Refresh）│
 │                          │
 │     进度条（如有进行中任务） │
 │                          │
@@ -769,7 +769,7 @@ fun GroupSelectorSheet(
 
 **生词本星标按钮（☆）**：
 - 位置：顶部栏右侧，图标按钮，无文字
-- 未加入状态：空心星（TablerIcons.Star 描边样式，次要色）
+- 未加入状态：空心星（MiuixIcons.Favorites 描边样式，次要色）
 - 点击加入：图标切换为实心星（填充 #FF9500），带 150ms 交叉淡化动画，同时弹出轻量提示"已加入生词本"（Toast 或 Snackbar，1.5 秒后自动消失）
 - 再次点击：从生词本移除，图标恢复空心，提示"已从生词本移除"
 - 阅读模式下星标语义为当前组的主词；选义/拼写模式下为当前作答的单词
@@ -803,17 +803,17 @@ if (showWordMenu) {
         ) {
             Column {
                 MenuItem(
-                    icon = TablerIcons.Copy,
+                    icon = MiuixIcons.Copy,
                     label = "复制",
                     onClick = { copyWord(); showWordMenu = false }
                 )
                 MenuItem(
-                    icon = TablerIcons.Search,
+                    icon = MiuixIcons.Search,
                     label = "查询",
                     onClick = { queryWord(); showWordMenu = false }
                 )
                 MenuItem(
-                    icon = TablerIcons.Star,
+                    icon = MiuixIcons.Favorites,
                     label = "加入生词本",
                     onClick = { saveToWordbook(); showWordMenu = false }
                 )
@@ -858,7 +858,7 @@ if (showWordMenu) {
 - **一组一页**：页面同时展示当前组的主词和全部派生词，整组作为一个阅读单元
 - **主词**：字号 32sp，粗体，居中，比派生词明显更大
 - **派生词**：字号 24sp，常规字重，每条独立一行（单词一行，释义一行），整体居中
-- **发音按钮**：每个单词（主词和每个派生词）右侧都有独立发音按钮（TablerIcons.Volume2，圆形 40dp），点击播放该单词发音（TTS，跟随发音设置）；按钮使用 pressScale 点击缩小动画，无涟漪
+- **发音按钮**：每个单词（主词和每个派生词）右侧都有独立发音按钮（MiuixIcons.VolumeUp，圆形 40dp），点击播放该单词发音（TTS，跟随发音设置）；按钮使用 pressScale 点击缩小动画，无涟漪
 - **上一词/下一词按钮**：底部两个大按钮（各占屏幕 35% 宽，高 52dp，圆角 16dp），点击切换到上一组/下一组；到达首组时"上一词"置灰不可点，到达末组时"下一词"变为"完成"
 - **排列顺序**：严格按单词组的**序号顺序**排列（与选义/拼写的乱序不同）
 - **进度显示**：顶部显示当前组号/总组数（如 3/20）
@@ -986,7 +986,7 @@ fun onOptionClicked(option: OptionItem) {
 
 **元素说明**：
 - 单词：36sp 粗体居中；音标 18sp 灰色；释义 18sp 居中（含词性）
-- 发音按钮：圆形 56dp，主要色背景，白色 TablerIcons.Volume2 图标；进入页面时自动播放一次发音（跟随"自动发音"设置），点击可重播；pressScale 反馈
+- 发音按钮：圆形 56dp，主要色背景，白色 MiuixIcons.VolumeUp 图标；进入页面时自动播放一次发音（跟随"自动发音"设置），点击可重播；pressScale 反馈
 - 底部**只有"下一词"按钮**（大按钮，高 52dp，圆角 16dp，主要色），点击后返回选义模式队列继续作答（该单词已重新入队）
 - 页面极简，仅展示这一个单词的完整信息，大量留白
 - 支持预见式返回（返回选义模式页面）
@@ -1255,7 +1255,7 @@ fun QueryBottomSheet(
                 trailingIcon = if (queryText.isNotEmpty()) {
                     {
                         IconButton(onClick = { queryText = "" }) {
-                            Icon(TablerIcons.X, contentDescription = "清除", tint = Color(0xFF86868B))
+                            Icon(MiuixIcons.Close, contentDescription = "清除", tint = Color(0xFF86868B))
                         }
                     }
                 } else null,
@@ -1423,7 +1423,7 @@ fun QueryBottomSheet(
 
 **设置项说明**：
 - **词书管理子页面**：词书列表（大卡片展示，圆角 20dp），每张卡片显示词书名称、总组数、学习进度；右上角"+"按钮导入 Excel 文件；点击卡片进入该词书的学习/管理
-- **生词本入口**：点击该卡片**直接跳转到生词本页面**（6.9），不经过中间层级；卡片右侧带箭头图标（TablerIcons.ChevronRight）
+- **生词本入口**：点击该卡片**直接跳转到生词本页面**（6.9），不经过中间层级；卡片右侧带箭头图标（MiuixIcons.ChevronForward）
 - **每次学习组数设置**：胶囊滑动选择器，选项：5 / 10 / 15 / 20 / 25 / 30，默认值 20；高亮块使用 ElasticHighlight 弹性拉伸动画
 - **默认学习模式设置**：胶囊滑动选择器，选项：阅读 / 选义 / 拼写（三项，无听音），默认值：阅读；决定起始单词组选择器中模式选择器的默认选中项
 - **发音设置**：美式 / 英式 TTS 选择（胶囊滑动选择器，两项）
@@ -1490,7 +1490,7 @@ fun QueryBottomSheet(
 |--------|------|--------|------|
 | dwyl/english-words | 内置英语词库 | Unlicense | https://github.com/dwyl/english-words |
 | MIUIX | UI 组件库 | Apache 2.0 | https://github.com/nicehash/nicehash-calculator |
-| Tabler Icons | 图标库 | MIT | https://tabler.io/icons |
+| MIUIX Icons | 图标库 | Apache 2.0 | https://github.com/yukonga/miuix |
 | Apache POI | Excel 解析 | Apache 2.0 | https://poi.apache.org |
 | Navigation Compose | 页面导航 | Apache 2.0 | https://developer.android.com/jetpack/androidx/releases/navigation |
 | Room | 本地数据库 | Apache 2.0 | https://developer.android.com/jetpack/androidx/releases/room |
@@ -1519,7 +1519,7 @@ fun QueryBottomSheet(
 
 | 路由 | 页面 | 说明 |
 |------|------|------|
-| home | HomeScreen | 首页（底部胶囊导航 Tab 1） |
+| home | HomeScreen | 开始（底部胶囊导航 Tab 1） |
 | statistics | StatsScreen | 统计页（底部胶囊导航 Tab 2） |
 | settings | SettingsScreen | 设置页（底部胶囊导航 Tab 3） |
 | study?startGroup={n}&mode={m} | StudyScreen | 开始新学习（来自起始组选择器：起始组号 + 学习模式） |
@@ -2007,13 +2007,12 @@ dependencies {
     // MIUIX
     implementation("top.yukonga.miuix.kmp:miuix:latest")
 
-    // Tabler Icons
-    // v4 说明：该库已停更，1.1.1 为最终版本，内置 Tabler v1.39.1 图标集
-    // （约 1500 个图标，非当前 5000+）。本文档用到的图标（Home/Settings/Book/
-    // Refresh/Star/Copy/Search/Volume2/X/Check/ChevronRight/ChartBar 等）
-    // 开发时需逐个核对该图标集中是否存在，缺失时换用近似图标或自定义 ImageVector
-    // v4.1 建议：建立 Icons.kt 兼容层，集中管理所有图标引用，缺失图标在此层统一替换为自定义 ImageVector
-    implementation("br.com.devsrsouza.compose.icons:tabler-icons:1.1.1")
+    // MIUIX Icons
+    // v4.2：替换 Tabler Icons，全部使用 MIUIX 原生图标库
+    // 156 个图标，5 种粗细，与 MIUIX 组件风格完全统一
+    // 本文档用到的图标：Play/SelectAll/Settings/Notes/Refresh/Search/Favorites/FavoritesFill
+    //   VolumeUp/Close/Copy/ChevronForward/Back/Add/Folder/Tune/Info
+    implementation("top.yukonga.miuix.kmp:miuix-icons:latest")
 
     // Navigation Compose
     implementation("androidx.navigation:navigation-compose:2.8.0")
@@ -2170,7 +2169,7 @@ Words/
 | 查询历史清理 | 插入后仅保留最近 20 条（v4.2 扩展），重复查询更新 queryTime 置顶 |
 | 开源合规 | 关于页列入 dwyl/english-words 的 Unlicense 许可声明 |
 | 拼写模式按钮 | 明确拼错后按钮文案由【确认】变为【继续】 |
-| Tabler Icons | 说明库已停更（内置 v1.39.1 旧图标集），图标需开发时逐个核对 |
+| MIUIX Icons | v4.2 替换 Tabler Icons，全部使用 MIUIX 原生图标库，风格统一 |
 
 
 ### v4.1 修复清单（设计审查修复）
@@ -2189,7 +2188,7 @@ Words/
 | 🟢 轻微 | ElasticHighlight 颜色 | `Color.White` 改为 `MiuixTheme.colorScheme.surface`，深色模式自动适配 |
 | 🟢 轻微 | BottomSheet 高度 | 使用 `WindowInsets.systemBars` 获取实际可用高度，排除状态栏和导航栏 |
 | 🟢 轻微 | 导航栏背景色 | `Color(0xFFE8E8ED)` 改为 `MiuixTheme.colorScheme.surfaceVariant` |
-| 🟢 轻微 | Tabler Icons 兼容层 | 建议建立 Icons.kt 集中管理图标引用，缺失图标统一替换为自定义 ImageVector |
+| 🟢 轻微 | 图标库统一 | v4.2 全部替换为 MIUIX Icons，无需兼容层 |
 | 🟢 轻微 | 深色模式配色表 | 新增 `surfaceVariant`（浅灰容器）和 `highlight`（高亮块填充）两个语义色 |
 
 
