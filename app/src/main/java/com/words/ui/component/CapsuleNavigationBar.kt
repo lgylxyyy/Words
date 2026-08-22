@@ -67,14 +67,7 @@ fun CapsuleNavigationBar(
     // 底座背景：亮色浅灰，暗色深灰
     val capsuleBg = if (isDark) Color(0xFF2A2A2A) else Color(0xFFF0F0F0)
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 20.dp)
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.align(Alignment.Center)
-        ) {
+    BoxWithConstraints {
             val capsuleWidth = maxWidth * 0.55f
             val capsuleHeight = 60.dp
             val cornerRadius = capsuleHeight / 2
@@ -169,4 +162,3 @@ fun CapsuleNavigationBar(
             }
         }
     }
-}

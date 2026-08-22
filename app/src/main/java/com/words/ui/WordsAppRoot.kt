@@ -1,64 +1,48 @@
 package com.words.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.words.di.AppViewModelProvider
 import com.words.ui.component.CapsuleNavigationBar
-import com.words.ui.navigation.BottomTab
 import com.words.ui.navigation.Routes
 import com.words.ui.screen.HomeScreen
 import com.words.ui.screen.SavedWordsScreen
 import com.words.ui.screen.StatsScreen
-import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.AboutPage
+import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.StudySettingsPage
 import com.words.ui.screen.settings.ThemePage
 import com.words.ui.screen.settings.WordBookPage
 import com.words.ui.theme.WordsTheme
 import com.words.viewmodel.StudySettingsViewModel
-import top.yukonga.miuix.kmp.basic.Scaffold
-
-// 同级页面（Tab）切换动画：水平滑动
-private val tabEnterTransition: EnterTransition =
-    slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(300))
-private val tabExitTransition: ExitTransition =
-    slideOutHorizontally(tween(300)) { -it / 3 } + fadeOut(tween(300))
-private val tabPopEnterTransition: EnterTransition =
-    slideInHorizontally(tween(300)) { -it / 3 } + fadeIn(tween(300))
-private val tabPopExitTransition: ExitTransition =
-    slideOutHorizontally(tween(300)) { it / 3 } + fadeOut(tween(300))
-
-// 二级子页面动画：从右侧划入/划出
-private val subpageEnterTransition: EnterTransition =
-    slideInHorizontally(tween(350)) { it }
-private val subpageExitTransition: ExitTransition =
-    slideOutHorizontally(tween(350)) { it }
-private val subpagePopEnterTransition: EnterTransition =
-    slideInHorizontally(tween(350)) { -it / 4 }
-private val subpagePopExitTransition: ExitTransition =
-    slideOutHorizontally(tween(350)) { it }
+import kotlinx.coroutines.launch
 
 /**
- * 应用根：主题 + 悬浮胶囊导航 + 页面切换动画。
+ * 应用根：主题 + HorizontalPager(Tab) + 子页面覆盖层 + 胶囊导航。
+ *
+ * Tab 切换：HorizontalPager 跟手滑动，无淡出/堆叠。
+ * 子页面：从右侧划入覆盖，返回时向右划出。
  */
 @Composable
 fun WordsAppRoot() {
@@ -66,114 +50,77 @@ fun WordsAppRoot() {
         factory = AppViewModelProvider.Factory
     )
     val settings by settingsViewModel.settings.collectAsState()
-
     val themeMode = settings?.themeMode ?: "system"
 
     WordsTheme(themeMode = themeMode) {
-        val navController = rememberNavController()
-        val currentBackStackEntry by navController.currentBackStackEntryAsState()
-        val currentRoute = currentBackStackEntry?.destination?.route
+        val coroutineScope = rememberCoroutineScope()
 
-        val isTopLevel = currentRoute in listOf(Routes.HOME, Routes.STATISTICS, Routes.SETTINGS) ||
-            currentRoute == null
-        val selectedTab = when (currentRoute) {
-            Routes.HOME -> 0
-            Routes.STATISTICS -> 1
-            Routes.SETTINGS -> 2
-            else -> 0
-        }
+        // Tab Pager（3页：首页/统计/设置）
+        val pagerState = rememberPagerState(pageCount = { 3 })
 
-        Scaffold(
-            bottomBar = {
-                if (isTopLevel) {
-                    CapsuleNavigationBar(
-                        selectedTab = selectedTab,
-                        onTabSelected = { index ->
-                            val route = when (index) {
-                                0 -> Routes.HOME
-                                1 -> Routes.STATISTICS
-                                else -> Routes.SETTINGS
-                            }
-                            navController.navigate(route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
+        // 子页面导航状态
+        var subPage by remember { mutableStateOf<String?>(null) }
+
+        val showCapsule = subPage == null
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            // === 主内容：HorizontalPager（跟手滑动，无淡出） ===
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = subPage == null,
+                verticalAlignment = Alignment.Top
+            ) { page ->
+                when (page) {
+                    0 -> HomeScreen(
+                        onNavigateTo = { route -> subPage = route }
+                    )
+                    1 -> StatsScreen()
+                    2 -> SettingsScreen(
+                        onNavigateTo = { route -> subPage = route },
+                        onBack = { /* 主页面无返回 */ }
                     )
                 }
             }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Routes.HOME,
-                modifier = Modifier.padding(innerPadding),
-                enterTransition = { tabEnterTransition },
-                exitTransition = { tabExitTransition },
-                popEnterTransition = { tabPopEnterTransition },
-                popExitTransition = { tabPopExitTransition }
-            ) {
-                // 同级 Tab 页面
-                composable(Routes.HOME) {
-                    HomeScreen()
-                }
-                composable(Routes.STATISTICS) {
-                    StatsScreen()
-                }
-                composable(Routes.SETTINGS) {
-                    SettingsScreen(
-                        onNavigateTo = { route -> navController.navigate(route) },
-                        onBack = { navController.popBackStack() }
-                    )
-                }
 
-                // 二级子页面（从右侧划入）
-                composable(
-                    Routes.SETTINGS_WORD_BOOK,
-                    enterTransition = { subpageEnterTransition },
-                    exitTransition = { subpageExitTransition },
-                    popEnterTransition = { subpagePopEnterTransition },
-                    popExitTransition = { subpagePopExitTransition }
-                ) {
-                    WordBookPage(onBack = { navController.popBackStack() })
+            // === 子页面覆盖层（从右侧划入） ===
+            AnimatedVisibility(
+                visible = subPage != null,
+                enter = slideInHorizontally(tween(350)) { fullWidth -> fullWidth },
+                exit = slideOutHorizontally(tween(350)) { fullWidth -> fullWidth },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                when (subPage) {
+                    Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
+                    Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
+                    Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
+                    Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
+                    Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
+                    else -> {}
                 }
-                composable(
-                    Routes.SETTINGS_STUDY,
-                    enterTransition = { subpageEnterTransition },
-                    exitTransition = { subpageExitTransition },
-                    popEnterTransition = { subpagePopEnterTransition },
-                    popExitTransition = { subpagePopExitTransition }
+            }
+
+            // 返回键拦截：子页面打开时，先关闭子页面
+            BackHandler(enabled = subPage != null) {
+                subPage = null
+            }
+
+            // === 胶囊导航栏（底部居中） ===
+            if (showCapsule) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 20.dp),
+                    contentAlignment = Alignment.BottomCenter
                 ) {
-                    StudySettingsPage(onBack = { navController.popBackStack() })
-                }
-                composable(
-                    Routes.SETTINGS_THEME,
-                    enterTransition = { subpageEnterTransition },
-                    exitTransition = { subpageExitTransition },
-                    popEnterTransition = { subpagePopEnterTransition },
-                    popExitTransition = { subpagePopExitTransition }
-                ) {
-                    ThemePage(onBack = { navController.popBackStack() })
-                }
-                composable(
-                    Routes.SETTINGS_ABOUT,
-                    enterTransition = { subpageEnterTransition },
-                    exitTransition = { subpageExitTransition },
-                    popEnterTransition = { subpagePopEnterTransition },
-                    popExitTransition = { subpagePopExitTransition }
-                ) {
-                    AboutPage(onBack = { navController.popBackStack() })
-                }
-                composable(
-                    Routes.SAVED_WORDS,
-                    enterTransition = { subpageEnterTransition },
-                    exitTransition = { subpageExitTransition },
-                    popEnterTransition = { subpagePopEnterTransition },
-                    popExitTransition = { subpagePopExitTransition }
-                ) {
-                    SavedWordsScreen(onBack = { navController.popBackStack() })
+                    CapsuleNavigationBar(
+                        selectedTab = pagerState.currentPage,
+                        onTabSelected = { page ->
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(page)
+                            }
+                        }
+                    )
                 }
             }
         }

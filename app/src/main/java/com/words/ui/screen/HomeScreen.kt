@@ -41,6 +41,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  */
 @Composable
 fun HomeScreen(
+    onNavigateTo: (String) -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val books by viewModel.books.collectAsState()
