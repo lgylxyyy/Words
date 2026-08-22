@@ -33,8 +33,9 @@ val SettingsFilled: ImageVector by lazy {
             addPath(
                 pathData = buildSettingsFilledPath(),
                 fill = SolidColor(Color.Black),
-                // EvenOdd：方向无关，与官方 SVG 完全一致
-                pathFillType = PathFillType.EvenOdd
+                fillAlpha = 1f,
+                // NonZero：与官方 MiuixIcons.Settings 完全一致（外顺内逆挖洞）
+                pathFillType = PathFillType.NonZero
             )
         }
     }.build()
