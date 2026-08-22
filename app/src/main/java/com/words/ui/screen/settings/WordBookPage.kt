@@ -1,12 +1,9 @@
 package com.words.ui.screen.settings
 
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +22,7 @@ import com.words.viewmodel.WordBookViewModel
 import com.words.viewmodel.WordBookViewModel.ImportState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ConvertFile
@@ -33,7 +31,9 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 词书管理三级页面：词书列表 + 导入按钮（SAF 文件选择 + POI 解析）。
+ * 词书管理三级页面：
+ * - 顶部：导入词书（无小标题）
+ * - 下方：选择词书（SmallTitle 小标题）+ 词书列表
  */
 @Composable
 fun WordBookPage(
@@ -67,6 +67,34 @@ fun WordBookPage(
     SettingsSubPage(title = "词书管理", onBack = onBack) {
         Spacer(modifier = Modifier.height(4.dp))
 
+        // ── 导入词书（顶部，无小标题）──
+        Card {
+            ArrowPreference(
+                title = "导入词书",
+                summary = when (importState) {
+                    is ImportState.Importing -> "正在解析…"
+                    is ImportState.Success -> "✓ ${(importState as ImportState.Success).bookName} 导入成功"
+                    is ImportState.Error -> "解析失败，请检查文件格式后重试"
+                    else -> "支持 .xlsx / .xls 格式"
+                },
+                startAction = {
+                    Icon(MiuixIcons.ConvertFile, null, Modifier.padding(end = 16.dp))
+                },
+                onClick = {
+                    if (importState !is ImportState.Importing) {
+                        fileLauncher.launch(
+                            arrayOf(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "application/vnd.ms-excel"
+                            )
+                        )
+                    }
+                }
+            )
+        }
+
+        // ── 选择词书（小标题）──
+        SmallTitle(text = "选择词书")
         Card {
             if (books.isEmpty()) {
                 Column(
@@ -81,7 +109,7 @@ fun WordBookPage(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                     Text(
-                        text = "点击下方按钮导入 Excel 词书",
+                        text = "点击上方按钮导入 Excel 词书",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
@@ -98,29 +126,6 @@ fun WordBookPage(
                     )
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 导入按钮
-        Card {
-            ArrowPreference(
-                title = "导入词书",
-                summary = when (importState) {
-                    is ImportState.Importing -> "正在解析…"
-                    is ImportState.Success -> "✓ ${(importState as ImportState.Success).bookName} 导入成功"
-                    is ImportState.Error -> "解析失败，请检查文件格式后重试"
-                    else -> "支持 .xlsx / .xls 格式"
-                },
-                startAction = {
-                    Icon(MiuixIcons.ConvertFile, null, Modifier.padding(end = 16.dp))
-                },
-                onClick = {
-                    if (importState !is ImportState.Importing) {
-                        fileLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"))
-                    }
-                }
-            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

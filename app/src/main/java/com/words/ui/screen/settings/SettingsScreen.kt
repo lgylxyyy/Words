@@ -15,13 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.words.di.AppViewModelProvider
+import com.words.ui.component.LargeTitleSubPage
 import com.words.ui.navigation.Routes
 import com.words.viewmodel.StudySettingsViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Info
@@ -31,14 +29,14 @@ import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 /**
- * 设置页（澎湃OS 设置范式）：
- * 分组小标题（SmallTitle）在卡片外，同一分组所有条目放在同一个 Card。
+ * 设置页（底部导航 Tab 3）：所有条目独立卡片，无分组小标题。
  *
- * 分组结构：
- * 词书 → 词书管理
- * 学习 → 学习设置（合并条目，Tune 图标）、生词本
- * 个性化 → 深色模式
- * 关于 → 关于
+ * 条目列表：
+ * 1. 词书管理（Translate）
+ * 2. 学习设置（Tune，合并条目）
+ * 3. 生词本（Favorites）
+ * 4. 深色模式（Theme）
+ * 5. 关于（Info）
  */
 @Composable
 fun SettingsScreen(
@@ -59,78 +57,71 @@ fun SettingsScreen(
     } ?: "阅读"
     val groups = current?.groupsPerSession?.let { "$it 组" } ?: "20 组"
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(title = "设置")
+    LargeTitleSubPage(title = "设置", onBack = onBack) {
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // 词书管理
+        Card {
+            ArrowPreference(
+                title = "词书管理",
+                summary = "导入和管理背诵词书",
+                startAction = { Icon(MiuixIcons.Translate, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SETTINGS_WORD_BOOK) }
+            )
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Spacer(modifier = Modifier.height(4.dp))
 
-            // ── 分组：词书 ──
-            SmallTitle(text = "词书")
-            Card {
-                ArrowPreference(
-                    title = "词书管理",
-                    summary = "导入和管理背诵词书",
-                    startAction = { Icon(MiuixIcons.Translate, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_WORD_BOOK) }
-                )
-            }
+        Spacer(modifier = Modifier.height(12.dp))
 
-            // ── 分组：学习 ──
-            SmallTitle(text = "学习")
-            Card {
-                // 学习设置（合并条目：组数 / 模式 / 发音，Tune 图标）
-                ArrowPreference(
-                    title = "学习设置",
-                    summary = "$groups · $mode · $accent",
-                    startAction = { Icon(MiuixIcons.Tune, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_STUDY) }
-                )
-                // 生词本
-                ArrowPreference(
-                    title = "生词本",
-                    summary = "管理和背诵收藏的单词",
-                    startAction = { Icon(MiuixIcons.Favorites, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SAVED_WORDS) }
-                )
-            }
-
-            // ── 分组：个性化 ──
-            SmallTitle(text = "个性化")
-            Card {
-                ArrowPreference(
-                    title = "深色模式",
-                    summary = when (current?.themeMode ?: "system") {
-                        "dark" -> "开启"
-                        "light" -> "关闭"
-                        else -> "跟随系统"
-                    },
-                    startAction = { Icon(MiuixIcons.Theme, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_THEME) }
-                )
-            }
-
-            // ── 分组：关于 ──
-            SmallTitle(text = "关于")
-            Card {
-                ArrowPreference(
-                    title = "关于",
-                    summary = "Words · 安遥 Justup No.",
-                    startAction = { Icon(MiuixIcons.Info, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_ABOUT) }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+        // 学习设置（合并条目：组数 / 模式 / 发音，Tune 图标）
+        Card {
+            ArrowPreference(
+                title = "学习设置",
+                summary = "$groups · $mode · $accent",
+                startAction = { Icon(MiuixIcons.Tune, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SETTINGS_STUDY) }
+            )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 生词本
+        Card {
+            ArrowPreference(
+                title = "生词本",
+                summary = "管理和背诵收藏的单词",
+                startAction = { Icon(MiuixIcons.Favorites, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SAVED_WORDS) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 深色模式
+        Card {
+            ArrowPreference(
+                title = "深色模式",
+                summary = when (current?.themeMode ?: "system") {
+                    "dark" -> "开启"
+                    "light" -> "关闭"
+                    else -> "跟随系统"
+                },
+                startAction = { Icon(MiuixIcons.Theme, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SETTINGS_THEME) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 关于
+        Card {
+            ArrowPreference(
+                title = "关于",
+                summary = "Words · 安遥 Justup No.",
+                startAction = { Icon(MiuixIcons.Info, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SETTINGS_ABOUT) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
