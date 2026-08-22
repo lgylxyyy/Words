@@ -2,7 +2,6 @@ package com.words.ui.screen.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -21,27 +20,25 @@ import com.words.viewmodel.StudySettingsViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Playlist
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Translate
 import top.yukonga.miuix.kmp.icon.extended.Tune
-import top.yukonga.miuix.kmp.icon.extended.VolumeUp
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 设置页（底部导航 Tab 3）：5 张卡片。
+ * 设置页（澎湃OS 设置范式）：
+ * 分组小标题（SmallTitle）在卡片外，同一分组所有条目放在同一个 Card。
  *
- * 卡片结构（与 icon-preview.html 一致）：
- * 1. 词书管理（Translate）→ 三级页面
- * 2. 学习设置（Playlist/Tune/VolumeUp）→ 二级页面
- * 3. 生词本（Favorites）→ 直接跳转生词本
- * 4. 深色模式（Theme）→ 二级页面
- * 5. 关于（Info）→ 二级页面
+ * 分组结构：
+ * 词书 → 词书管理
+ * 学习 → 学习设置（合并条目，Tune 图标）、生词本
+ * 个性化 → 深色模式
+ * 关于 → 关于
  */
 @Composable
 fun SettingsScreen(
@@ -60,7 +57,7 @@ fun SettingsScreen(
             else -> "阅读"
         }
     } ?: "阅读"
-    val groups = current?.groupsPerSession?.let { "$it 组/次" } ?: "20 组/次"
+    val groups = current?.groupsPerSession?.let { "$it 组" } ?: "20 组"
 
     Scaffold(
         topBar = {
@@ -77,7 +74,8 @@ fun SettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 卡片 1：词书管理
+            // ── 分组：词书 ──
+            SmallTitle(text = "词书")
             Card {
                 ArrowPreference(
                     title = "词书管理",
@@ -87,30 +85,17 @@ fun SettingsScreen(
                 )
             }
 
-            // 卡片 2：学习设置（含三行）
+            // ── 分组：学习 ──
+            SmallTitle(text = "学习")
             Card {
+                // 学习设置（合并条目：组数 / 模式 / 发音，Tune 图标）
                 ArrowPreference(
-                    title = "每次学习组数",
-                    summary = "当前：$groups",
-                    startAction = { Icon(MiuixIcons.Playlist, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_STUDY) }
-                )
-                ArrowPreference(
-                    title = "默认学习模式",
-                    summary = "当前：$mode",
+                    title = "学习设置",
+                    summary = "$groups · $mode · $accent",
                     startAction = { Icon(MiuixIcons.Tune, null, Modifier.padding(end = 16.dp)) },
                     onClick = { onNavigateTo(Routes.SETTINGS_STUDY) }
                 )
-                ArrowPreference(
-                    title = "发音设置",
-                    summary = "当前：$accent",
-                    startAction = { Icon(MiuixIcons.VolumeUp, null, Modifier.padding(end = 16.dp)) },
-                    onClick = { onNavigateTo(Routes.SETTINGS_STUDY) }
-                )
-            }
-
-            // 卡片 3：生词本
-            Card {
+                // 生词本
                 ArrowPreference(
                     title = "生词本",
                     summary = "管理和背诵收藏的单词",
@@ -119,7 +104,8 @@ fun SettingsScreen(
                 )
             }
 
-            // 卡片 4：深色模式
+            // ── 分组：个性化 ──
+            SmallTitle(text = "个性化")
             Card {
                 ArrowPreference(
                     title = "深色模式",
@@ -133,7 +119,8 @@ fun SettingsScreen(
                 )
             }
 
-            // 卡片 5：关于
+            // ── 分组：关于 ──
+            SmallTitle(text = "关于")
             Card {
                 ArrowPreference(
                     title = "关于",
