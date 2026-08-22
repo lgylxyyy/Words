@@ -1,0 +1,31 @@
+package com.words.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.words.data.local.entity.StudySettingsEntity
+import com.words.data.repository.StudySettingsRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * 学习设置 ViewModel：管理学习设置与主题模式。
+ */
+class StudySettingsViewModel(
+    private val repository: StudySettingsRepository
+) : ViewModel() {
+
+    val settings: StateFlow<StudySettingsEntity?> = repository.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun setGroupsPerSession(n: Int) = viewModelScope.launch { repository.setGroupsPerSession(n) }
+
+    fun setStudyMode(mode: String) = viewModelScope.launch { repository.setStudyMode(mode) }
+
+    fun setAutoPronounce(enabled: Boolean) = viewModelScope.launch { repository.setAutoPronounce(enabled) }
+
+    fun setAccent(accent: String) = viewModelScope.launch { repository.setAccent(accent) }
+
+    fun setThemeMode(mode: String) = viewModelScope.launch { repository.setThemeMode(mode) }
+}

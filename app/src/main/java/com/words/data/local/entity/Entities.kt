@@ -1,0 +1,129 @@
+package com.words.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * 词书表
+ */
+@Entity(tableName = "word_books")
+data class WordBookEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val totalGroups: Int,
+    val importTime: Long
+)
+
+/**
+ * 单词组表（一组 = 主词 + 派生词列表）
+ */
+@Entity(tableName = "word_groups")
+data class WordGroupEntity(
+    @PrimaryKey val id: Long,
+    val bookId: Long,
+    val groupId: Int,          // Excel 中的序号
+    val groupIndex: Int        // 在数据库中的排序索引（从 0 开始）
+)
+
+/**
+ * 单词条目表
+ */
+@Entity(tableName = "word_entries")
+data class WordEntryEntity(
+    @PrimaryKey val id: Long,
+    val groupId: Long,
+    val word: String,
+    val phonetic: String,
+    val definition: String,
+    val isMainWord: Boolean    // true = 有编号的主词；false = 派生词
+)
+
+/**
+ * 单词掌握度表（核心：错误次数 + 两模式通过状态，复习算法的数据基础）
+ *
+ * v4.1 修复：移除 isOfficiallyPassed 存储字段，统一使用派生属性 isOfficial，
+ * 避免 choicePassed/spellingPassed 更新后忘记同步的风险。
+ *
+ * WordMastery 记录在单词首次在选义或拼写模式被实际作答时创建（阅读模式纯浏览不创建）。
+ */
+@Entity(tableName = "word_mastery")
+data class WordMasteryEntity(
+    @PrimaryKey val wordId: Long,        // 关联 word_entries.id
+    val bookId: Long,
+    val errorCount: Int = 0,             // 历史累计错误次数（选义+拼写合计）
+    val choiceConsecutivePass: Int = 0,  // 选义模式当前连续通过次数
+    val choicePassed: Boolean = false,   // 选义模式是否已通过（连续 3 次）
+    val spellingPassed: Boolean = false, // 拼写模式是否已通过（拼对 1 次）
+    val reviewStage: Int = 0,            // 艾宾浩斯复习阶段索引
+    val nextReviewTime: Long = 0L,       // 下次复习时间戳
+    val lastReviewTime: Long = 0L        // 上次复习时间戳
+) {
+    val isOfficial: Boolean get() = choicePassed && spellingPassed
+}
+
+/**
+ * 学习进度表
+ */
+@Entity(tableName = "learning_progress")
+data class LearningProgressEntity(
+    @PrimaryKey val bookId: Long,
+    val currentGroupIndex: Int,
+    // v4.1 移除 reviewQueue 字段：复习队列现由 buildReviewQueue() 从 word_mastery 表动态计算
+    val lastStudyTime: Long,
+    val isCompleted: Boolean,
+    val studyMode: String = "reading"  // reading / choice / spelling
+)
+
+/**
+ * 生词本表（word 加唯一索引防重复加入）
+ */
+@Entity(
+    tableName = "saved_words",
+    indices = [Index(value = ["word"], unique = true)]
+)
+data class SavedWordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val word: String,
+    val phonetic: String,
+    val definition: String,        // 可能为空：查询面板加入且不在词书中的单词
+    val wordId: Long? = null,      // 关联 word_entries.id（不在任何词书中时为 null）
+    val bookId: Long? = null,      // 关联 word_books.id（不在任何词书中时为 null）
+    val savedTime: Long,
+    val consecutivePassCount: Int = 0  // 背诵连续成功次数（达到 2 自动移除）
+)
+
+/**
+ * 查询历史表
+ */
+@Entity(tableName = "query_history")
+data class QueryHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val word: String,
+    val queryTime: Long
+)
+
+/**
+ * 学习设置表（单例行 id=0）
+ */
+@Entity(tableName = "study_settings")
+data class StudySettingsEntity(
+    @PrimaryKey val id: Int = 0,
+    val groupsPerSession: Int = 20,     // 每次学习组数
+    val studyMode: String = "reading",  // 默认学习模式
+    val autoPronounce: Boolean = true,  // 自动发音
+    val accent: String = "american",    // 美式 / 英式
+    val themeMode: String = "system"    // system / light / dark
+)
+
+/**
+ * 学习记录表（统计页数据源，按天一条）
+ */
+@Entity(tableName = "study_records")
+data class StudyRecordEntity(
+    @PrimaryKey val date: String,          // yyyy-MM-dd（按天一条）
+    val newGroups: Int = 0,                // 当日新学组数
+    val newWords: Int = 0,                 // 当日新学单词数
+    val reviewedWords: Int = 0,            // 当日复习/背诵单词数
+    val studyDuration: Long = 0L           // 当日学习时长（毫秒）
+)

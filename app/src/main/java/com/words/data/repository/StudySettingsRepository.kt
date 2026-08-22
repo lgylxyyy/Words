@@ -1,0 +1,52 @@
+package com.words.data.repository
+
+import com.words.data.local.AppDatabase
+import com.words.data.local.dao.StudySettingsDao
+import com.words.data.local.entity.StudySettingsEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * 学习设置 Repository：单例设置行（id=0）。
+ */
+class StudySettingsRepository(
+    private val dao: StudySettingsDao
+) {
+    companion object {
+        // 与设计文档 StudySettingsEntity 默认值保持一致
+        const val GROUPS_PER_SESSION_DEFAULT = 20
+        const val STUDY_MODE_DEFAULT = "reading"
+        const val ACCENT_DEFAULT = "american"
+        const val THEME_MODE_DEFAULT = "system"
+    }
+
+    fun observe(): Flow<StudySettingsEntity?> = dao.observe()
+
+    suspend fun getSettings(): StudySettingsEntity {
+        return dao.get() ?: StudySettingsEntity().also { dao.insert(it) }
+    }
+
+    suspend fun setGroupsPerSession(n: Int) {
+        val s = getSettings()
+        dao.update(s.copy(groupsPerSession = n))
+    }
+
+    suspend fun setStudyMode(mode: String) {
+        val s = getSettings()
+        dao.update(s.copy(studyMode = mode))
+    }
+
+    suspend fun setAutoPronounce(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(autoPronounce = enabled))
+    }
+
+    suspend fun setAccent(accent: String) {
+        val s = getSettings()
+        dao.update(s.copy(accent = accent))
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        val s = getSettings()
+        dao.update(s.copy(themeMode = mode))
+    }
+}
