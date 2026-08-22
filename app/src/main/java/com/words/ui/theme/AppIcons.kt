@@ -1,6 +1,7 @@
 package com.words.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathNode
@@ -24,7 +25,9 @@ val SettingsFilled: ImageVector by lazy {
         group(scaleY = -1f, translationY = 1239.6f) {
             addPath(
                 pathData = settingsFilledPathNodes(),
-                fill = SolidColor(Color.Black)
+                fill = SolidColor(Color.Black),
+                // SVG 原始 fill-rule="evenodd"：内圆与外六边形之间填充
+                pathFillType = PathFillType.EvenOdd
             )
         }
     }.build()

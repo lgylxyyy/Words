@@ -1,5 +1,9 @@
 package com.words.ui.screen.settings
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,14 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.words.di.AppViewModelProvider
 import com.words.viewmodel.WordBookViewModel
+import com.words.viewmodel.WordBookViewModel.ImportState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -26,14 +33,36 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 词书管理三级页面：词书列表 + 导入按钮。
+ * 词书管理三级页面：词书列表 + 导入按钮（SAF 文件选择 + POI 解析）。
  */
 @Composable
 fun WordBookPage(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: WordBookViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
-    val viewModel: WordBookViewModel = viewModel(factory = AppViewModelProvider.Factory)
     val books by viewModel.books.collectAsState()
+    val importState by viewModel.importState.collectAsState()
+    val context = LocalContext.current
+
+    // 文件选择器（SAF，支持 .xlsx / .xls）
+    val fileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "词书"
+                viewModel.importExcel(stream, name)
+            }
+        }
+    }
+
+    // 导入成功后重置状态
+    LaunchedEffect(importState) {
+        if (importState is ImportState.Success) {
+            kotlinx.coroutines.delay(1500)
+            viewModel.resetImportState()
+        }
+    }
 
     SettingsSubPage(title = "词书管理", onBack = onBack) {
         Spacer(modifier = Modifier.height(4.dp))
@@ -77,11 +106,20 @@ fun WordBookPage(
         Card {
             ArrowPreference(
                 title = "导入词书",
-                summary = "支持 .xlsx / .xls 格式",
+                summary = when (importState) {
+                    is ImportState.Importing -> "正在解析…"
+                    is ImportState.Success -> "✓ ${(importState as ImportState.Success).bookName} 导入成功"
+                    is ImportState.Error -> "解析失败，请检查文件格式后重试"
+                    else -> "支持 .xlsx / .xls 格式"
+                },
                 startAction = {
                     Icon(MiuixIcons.ConvertFile, null, Modifier.padding(end = 16.dp))
                 },
-                onClick = { viewModel.importFromFile() }
+                onClick = {
+                    if (importState !is ImportState.Importing) {
+                        fileLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"))
+                    }
+                }
             )
         }
 

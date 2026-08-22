@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.words.viewmodel.HomeViewModel
+import com.words.viewmodel.SavedWordsViewModel
 import com.words.viewmodel.StudySettingsViewModel
 import com.words.viewmodel.WordBookViewModel
 
@@ -55,6 +56,9 @@ object AppViewModelProvider {
         }
         initializer {
             WordBookViewModel(container.wordBookRepository)
+        }
+        initializer {
+            SavedWordsViewModel(container.savedWordRepository)
         }
     }
 }

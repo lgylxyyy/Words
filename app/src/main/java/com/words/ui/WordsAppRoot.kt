@@ -13,9 +13,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.words.di.AppViewModelProvider
+import com.words.ui.component.CapsuleNavigationBar
 import com.words.ui.navigation.BottomTab
 import com.words.ui.navigation.Routes
 import com.words.ui.screen.HomeScreen
+import com.words.ui.screen.SavedWordsScreen
 import com.words.ui.screen.StatsScreen
 import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.AboutPage
@@ -24,18 +26,10 @@ import com.words.ui.screen.settings.ThemePage
 import com.words.ui.screen.settings.WordBookPage
 import com.words.ui.theme.WordsTheme
 import com.words.viewmodel.StudySettingsViewModel
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Recent
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.words.ui.theme.SettingsFilled
 
 /**
- * 应用根：主题 + 导航。
+ * 应用根：主题 + 悬浮胶囊导航。
  */
 @Composable
 fun WordsAppRoot() {
@@ -52,33 +46,35 @@ fun WordsAppRoot() {
         val currentBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = currentBackStackEntry?.destination?.route
 
-        val bottomTabs = listOf(
-            Triple(BottomTab.HOME, MiuixIcons.Home, "首页"),
-            Triple(BottomTab.STATISTICS, MiuixIcons.Recent, "统计"),
-            Triple(BottomTab.SETTINGS, SettingsFilled, "设置")
-        )
+        val isTopLevel = currentRoute in listOf(Routes.HOME, Routes.STATISTICS, Routes.SETTINGS) ||
+            currentRoute == null
+        val selectedTab = when (currentRoute) {
+            Routes.HOME -> 0
+            Routes.STATISTICS -> 1
+            Routes.SETTINGS -> 2
+            else -> 0
+        }
 
         Scaffold(
             bottomBar = {
-                if (currentRoute in bottomTabs.map { it.first.route } || currentRoute == null) {
-                    NavigationBar {
-                        bottomTabs.forEach { (tab, icon, label) ->
-                            NavigationBarItem(
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = icon,
-                                label = label
-                            )
+                if (isTopLevel) {
+                    CapsuleNavigationBar(
+                        selectedTab = selectedTab,
+                        onTabSelected = { index ->
+                            val route = when (index) {
+                                0 -> Routes.HOME
+                                1 -> Routes.STATISTICS
+                                else -> Routes.SETTINGS
+                            }
+                            navController.navigate(route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
-                    }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -111,6 +107,10 @@ fun WordsAppRoot() {
                 }
                 composable(Routes.SETTINGS_ABOUT) {
                     AboutPage(onBack = { navController.popBackStack() })
+                }
+                // 生词本页面
+                composable(Routes.SAVED_WORDS) {
+                    SavedWordsScreen(onBack = { navController.popBackStack() })
                 }
             }
         }
