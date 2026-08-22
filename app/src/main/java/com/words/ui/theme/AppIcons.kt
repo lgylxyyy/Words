@@ -11,8 +11,9 @@ import androidx.compose.ui.unit.dp
 /**
  * 自定义 MIUIX 图标：SettingsFilled（设置，内圆与外部六边形之间填充）
  *
- * 数据来自 miuix-svgs/SettingsFilled.svg，原始路径坐标（Y 轴朝下），
- * 通过 group(scaleY = -1, translationY = 1239.6) 翻转与官方 MIUIX 图标保持一致。
+ * 实现方式：外六边形（顺时针）+ 内圆（逆时针）两个子路径，
+ * 用 NonZero 填充规则——同向累加、反向相消，外六边形填充、内圆挖空。
+ * 数据来自 miuix-svgs/SettingsFilled.svg（与官方 MiuixIcons.Settings 同坐标）。
  */
 val SettingsFilled: ImageVector by lazy {
     ImageVector.Builder(
@@ -24,37 +25,76 @@ val SettingsFilled: ImageVector by lazy {
     ).apply {
         group(scaleY = -1f, translationY = 1239.6f) {
             addPath(
-                pathData = settingsFilledPathNodes(),
+                pathData = buildSettingsFilledPath(),
                 fill = SolidColor(Color.Black),
-                // SVG 原始 fill-rule="evenodd"：内圆与外六边形之间填充
-                pathFillType = PathFillType.EvenOdd
+                // NonZero：外六边形顺时针(+) + 内圆逆时针(-) → 中间填充、内圆挖空
+                pathFillType = PathFillType.NonZero
             )
         }
     }.build()
 }
 
 /**
- * SettingsFilled 的路径数据（fill-rule="evenodd"，4 个子路径合并为单个 path）。
- * 数据源：miuix-svgs/SettingsFilled.svg，用 parseSvgPath 转为 PathNode 列表。
+ * SettingsFilled 路径：外六边形（顺时针）+ 内圆（逆时针）。
+ * 坐标与官方 MiuixIcons.Settings 一致。
  */
-private fun settingsFilledPathNodes(): List<PathNode> {
-    val d = "M643.8 108.3 Q653.8 110.3 666.8 116.3 Q679.8 122.3 694.8 131.3 L712.8 141.3 L993.8 299.3 " +
-        "Q1023.8 316.3 1037.3 324.8 Q1050.8 333.3 1059.8 343.3 Q1077.8 362.3 1084.8 386.3 Q1088.8 398.3 1089.8 418.3 " +
-        "Q1090.8 438.3 1090.8 465.3 V774.3 Q1090.8 801.3 1089.8 820.8 Q1088.8 840.3 1084.8 852.3 Q1077.8 875.3 1059.8 896.3 " +
-        "Q1051.8 905.3 1038.3 913.8 Q1024.8 922.3 1005.8 932.3 L993.8 939.3 L712.8 1098.3 Q690.8 1111.3 673.3 1119.8 " +
-        "Q655.8 1128.3 643.8 1130.3 Q619.8 1136.3 595.8 1130.3 Q583.8 1128.3 566.3 1119.8 Q548.8 1111.3 526.8 1098.3 " +
-        "L245.8 939.3 Q238.8 935.3 230.8 931.3 Q213.8 921.3 200.3 912.8 Q186.8 904.3 179.8 896.3 Q161.8 875.3 154.8 852.3 " +
-        "Q150.8 840.3 149.8 820.8 Q148.8 801.3 148.8 774.3 V465.3 Q148.8 438.3 149.8 418.3 Q150.8 398.3 154.8 386.3 " +
-        "Q161.8 362.3 179.8 343.3 Q187.8 334.3 201.8 325.3 Q215.8 316.3 234.8 305.3 L245.8 299.3 L526.8 141.3 " +
-        "L544.8 131.3 Q559.8 122.3 572.8 116.3 Q585.8 110.3 595.8 108.3 Q619.8 103.3 643.8 108.3 Z " +
-        "M234.8 438.3 V807.3 Q234.8 821.3 241.3 831.8 Q247.8 842.3 262.8 851.3 L587.8 1034.3 Q606.8 1045.3 618.3 1045.8 " +
-        "Q629.8 1046.3 646.8 1037.3 L966.8 857.3 Q991.8 843.3 998.8 831.3 Q1005.8 819.3 1005.8 790.3 V441.3 " +
-        "Q1005.8 422.3 1000.8 410.8 Q995.8 399.3 981.8 391.3 L651.8 204.3 Q632.8 193.3 620.3 193.3 Q607.8 193.3 587.8 204.3 " +
-        "L265.8 386.3 Q247.8 396.3 241.3 406.8 Q234.8 417.3 234.8 438.3 Z " +
-        "M819.8 619.3 Q819.8 674.3 792.8 719.8 Q765.8 765.3 720.3 792.3 Q674.8 819.3 619.8 819.3 Q565.8 819.3 519.8 792.3 " +
-        "Q473.8 765.3 446.8 719.8 Q419.8 674.3 419.8 619.3 Q419.8 565.3 446.8 519.3 Q473.8 473.3 519.8 446.3 " +
-        "Q565.8 419.3 619.8 419.3 Q674.8 419.3 720.3 446.3 Q765.8 473.3 792.8 519.3 Q819.8 565.3 819.8 619.3 Z " +
-        "M507.8 619.3 Q507.8 666.3 540.8 698.8 Q573.8 731.3 619.8 731.3 Q666.8 731.3 699.3 698.8 Q731.8 666.3 731.8 619.3 " +
-        "Q731.8 573.3 699.3 540.3 Q666.8 507.3 619.8 507.3 Q573.8 507.3 540.8 540.3 Q507.8 573.3 507.8 619.3 Z"
-    return parseSvgPath(d)
+private fun buildSettingsFilledPath(): List<PathNode> {
+    return listOf(
+        // ===== 外六边形（顺时针）=====
+        PathNode.MoveTo(643.8f, 108.3f),
+        PathNode.QuadTo(653.8f, 110.3f, 666.8f, 116.3f),
+        PathNode.QuadTo(679.8f, 122.3f, 694.8f, 131.3f),
+        PathNode.LineTo(712.8f, 141.3f),
+        PathNode.LineTo(993.8f, 299.3f),
+        PathNode.QuadTo(1023.8f, 316.3f, 1037.3f, 324.8f),
+        PathNode.QuadTo(1050.8f, 333.3f, 1059.8f, 343.3f),
+        PathNode.QuadTo(1077.8f, 362.3f, 1084.8f, 386.3f),
+        PathNode.QuadTo(1088.8f, 398.3f, 1089.8f, 418.3f),
+        PathNode.QuadTo(1090.8f, 438.3f, 1090.8f, 465.3f),
+        PathNode.VerticalTo(774.3f),
+        PathNode.QuadTo(1090.8f, 801.3f, 1089.8f, 820.8f),
+        PathNode.QuadTo(1088.8f, 840.3f, 1084.8f, 852.3f),
+        PathNode.QuadTo(1077.8f, 875.3f, 1059.8f, 896.3f),
+        PathNode.QuadTo(1051.8f, 905.3f, 1038.3f, 913.8f),
+        PathNode.QuadTo(1024.8f, 922.3f, 1005.8f, 932.3f),
+        PathNode.LineTo(993.8f, 939.3f),
+        PathNode.LineTo(712.8f, 1098.3f),
+        PathNode.QuadTo(690.8f, 1111.3f, 673.3f, 1119.8f),
+        PathNode.QuadTo(655.8f, 1128.3f, 643.8f, 1130.3f),
+        PathNode.QuadTo(619.8f, 1136.3f, 595.8f, 1130.3f),
+        PathNode.QuadTo(583.8f, 1128.3f, 566.3f, 1119.8f),
+        PathNode.QuadTo(548.8f, 1111.3f, 526.8f, 1098.3f),
+        PathNode.LineTo(245.8f, 939.3f),
+        PathNode.QuadTo(238.8f, 935.3f, 230.8f, 931.3f),
+        PathNode.QuadTo(213.8f, 921.3f, 200.3f, 912.8f),
+        PathNode.QuadTo(186.8f, 904.3f, 179.8f, 896.3f),
+        PathNode.QuadTo(161.8f, 875.3f, 154.8f, 852.3f),
+        PathNode.QuadTo(150.8f, 840.3f, 149.8f, 820.8f),
+        PathNode.QuadTo(148.8f, 801.3f, 148.8f, 774.3f),
+        PathNode.VerticalTo(465.3f),
+        PathNode.QuadTo(148.8f, 438.3f, 149.8f, 418.3f),
+        PathNode.QuadTo(150.8f, 398.3f, 154.8f, 386.3f),
+        PathNode.QuadTo(161.8f, 362.3f, 179.8f, 343.3f),
+        PathNode.QuadTo(187.8f, 334.3f, 201.8f, 325.3f),
+        PathNode.QuadTo(215.8f, 316.3f, 234.8f, 305.3f),
+        PathNode.LineTo(245.8f, 299.3f),
+        PathNode.LineTo(526.8f, 141.3f),
+        PathNode.LineTo(544.8f, 131.3f),
+        PathNode.QuadTo(559.8f, 122.3f, 572.8f, 116.3f),
+        PathNode.QuadTo(585.8f, 110.3f, 595.8f, 108.3f),
+        PathNode.QuadTo(619.8f, 103.3f, 643.8f, 108.3f),
+        PathNode.Close,
+
+        // ===== 内圆（逆时针，挖空）=====
+        PathNode.MoveTo(507.8f, 619.3f),
+        PathNode.QuadTo(507.8f, 573.3f, 540.8f, 540.3f),
+        PathNode.QuadTo(573.8f, 507.3f, 619.8f, 507.3f),
+        PathNode.QuadTo(666.8f, 507.3f, 699.3f, 540.3f),
+        PathNode.QuadTo(731.8f, 573.3f, 731.8f, 619.3f),
+        PathNode.QuadTo(731.8f, 666.3f, 699.3f, 698.8f),
+        PathNode.QuadTo(666.8f, 731.3f, 619.8f, 731.3f),
+        PathNode.QuadTo(573.8f, 731.3f, 540.8f, 698.8f),
+        PathNode.QuadTo(507.8f, 666.3f, 507.8f, 619.3f),
+        PathNode.Close
+    )
 }
