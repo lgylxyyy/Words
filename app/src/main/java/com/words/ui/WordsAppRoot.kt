@@ -1,5 +1,13 @@
 package com.words.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
@@ -8,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -28,8 +37,28 @@ import com.words.ui.theme.WordsTheme
 import com.words.viewmodel.StudySettingsViewModel
 import top.yukonga.miuix.kmp.basic.Scaffold
 
+// 同级页面（Tab）切换动画：水平滑动
+private val tabEnterTransition: EnterTransition =
+    slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(300))
+private val tabExitTransition: ExitTransition =
+    slideOutHorizontally(tween(300)) { -it / 3 } + fadeOut(tween(300))
+private val tabPopEnterTransition: EnterTransition =
+    slideInHorizontally(tween(300)) { -it / 3 } + fadeIn(tween(300))
+private val tabPopExitTransition: ExitTransition =
+    slideOutHorizontally(tween(300)) { it / 3 } + fadeOut(tween(300))
+
+// 二级子页面动画：从右侧划入/划出
+private val subpageEnterTransition: EnterTransition =
+    slideInHorizontally(tween(350)) { it }
+private val subpageExitTransition: ExitTransition =
+    slideOutHorizontally(tween(350)) { it }
+private val subpagePopEnterTransition: EnterTransition =
+    slideInHorizontally(tween(350)) { -it / 4 }
+private val subpagePopExitTransition: ExitTransition =
+    slideOutHorizontally(tween(350)) { it }
+
 /**
- * 应用根：主题 + 悬浮胶囊导航。
+ * 应用根：主题 + 悬浮胶囊导航 + 页面切换动画。
  */
 @Composable
 fun WordsAppRoot() {
@@ -38,7 +67,6 @@ fun WordsAppRoot() {
     )
     val settings by settingsViewModel.settings.collectAsState()
 
-    // 深色模式：system / light / dark
     val themeMode = settings?.themeMode ?: "system"
 
     WordsTheme(themeMode = themeMode) {
@@ -81,8 +109,13 @@ fun WordsAppRoot() {
             NavHost(
                 navController = navController,
                 startDestination = Routes.HOME,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = { tabEnterTransition },
+                exitTransition = { tabExitTransition },
+                popEnterTransition = { tabPopEnterTransition },
+                popExitTransition = { tabPopExitTransition }
             ) {
+                // 同级 Tab 页面
                 composable(Routes.HOME) {
                     HomeScreen()
                 }
@@ -95,21 +128,51 @@ fun WordsAppRoot() {
                         onBack = { navController.popBackStack() }
                     )
                 }
-                // 设置页二级/三级子页面
-                composable(Routes.SETTINGS_WORD_BOOK) {
+
+                // 二级子页面（从右侧划入）
+                composable(
+                    Routes.SETTINGS_WORD_BOOK,
+                    enterTransition = { subpageEnterTransition },
+                    exitTransition = { subpageExitTransition },
+                    popEnterTransition = { subpagePopEnterTransition },
+                    popExitTransition = { subpagePopExitTransition }
+                ) {
                     WordBookPage(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.SETTINGS_STUDY) {
+                composable(
+                    Routes.SETTINGS_STUDY,
+                    enterTransition = { subpageEnterTransition },
+                    exitTransition = { subpageExitTransition },
+                    popEnterTransition = { subpagePopEnterTransition },
+                    popExitTransition = { subpagePopExitTransition }
+                ) {
                     StudySettingsPage(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.SETTINGS_THEME) {
+                composable(
+                    Routes.SETTINGS_THEME,
+                    enterTransition = { subpageEnterTransition },
+                    exitTransition = { subpageExitTransition },
+                    popEnterTransition = { subpagePopEnterTransition },
+                    popExitTransition = { subpagePopExitTransition }
+                ) {
                     ThemePage(onBack = { navController.popBackStack() })
                 }
-                composable(Routes.SETTINGS_ABOUT) {
+                composable(
+                    Routes.SETTINGS_ABOUT,
+                    enterTransition = { subpageEnterTransition },
+                    exitTransition = { subpageExitTransition },
+                    popEnterTransition = { subpagePopEnterTransition },
+                    popExitTransition = { subpagePopExitTransition }
+                ) {
                     AboutPage(onBack = { navController.popBackStack() })
                 }
-                // 生词本页面
-                composable(Routes.SAVED_WORDS) {
+                composable(
+                    Routes.SAVED_WORDS,
+                    enterTransition = { subpageEnterTransition },
+                    exitTransition = { subpageExitTransition },
+                    popEnterTransition = { subpagePopEnterTransition },
+                    popExitTransition = { subpagePopExitTransition }
+                ) {
                     SavedWordsScreen(onBack = { navController.popBackStack() })
                 }
             }

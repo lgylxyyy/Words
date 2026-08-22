@@ -82,14 +82,8 @@ fun ElasticHighlight(
             .offset(x = currentStart)
             .width((currentEnd - currentStart).coerceAtLeast(blockWidth))
             .fillMaxHeight()
-            .padding(vertical = 4.dp, horizontal = 4.dp)
+            .padding(vertical = 6.dp, horizontal = 4.dp)
             .clip(RoundedCornerShape(percent = 50))
             .background(MiuixTheme.colorScheme.surface)
-            .shadow(
-                elevation = 2.dp,
-                shape = RoundedCornerShape(percent = 50),
-                ambientColor = Color.Black.copy(alpha = 0.06f),
-                spotColor = Color.Black.copy(alpha = 0.06f)
-            )
     )
 }

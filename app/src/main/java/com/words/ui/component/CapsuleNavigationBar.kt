@@ -1,13 +1,11 @@
 package com.words.ui.component
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,8 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -40,10 +38,9 @@ import com.words.ui.theme.SettingsFilled
 /**
  * 底部悬浮胶囊导航栏（HyperOS 风格）。
  *
- * 视觉结构：
- * - 半透明深色胶囊容器（圆角 28dp）
- * - 选中项有浅色药丸高亮背景（弹性滑动动画）
- * - 图标+文字，选中项用 primary 色
+ * - 窄胶囊居中，宽度55%，左右等距
+ * - 图标颜色固定：onSurface（亮黑/暗白），选中不变色
+ * - 药丸高亮弹性滑动（ElasticHighlight）
  */
 @Composable
 fun CapsuleNavigationBar(
@@ -56,70 +53,75 @@ fun CapsuleNavigationBar(
         Triple(2, "设置", SettingsFilled)
     )
 
+    // 纯黑（亮色模式）/ 纯白（暗色模式）
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val fixedIconColor = if (isDark) Color.White else Color.Black
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
             .padding(bottom = 20.dp)
-            .height(60.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize()
+        BoxWithConstraints(
+            modifier = Modifier.align(Alignment.Center)
         ) {
-            tabs.forEach { (id, label, icon) ->
-                val isSelected = selectedTab == id
+            val capsuleWidth = maxWidth * 0.55f
+            val capsuleHeight = 60.dp
+            val cornerRadius = capsuleHeight / 2
+            val innerPadding = 6.dp
 
-                Box(
+            Box(
+                modifier = Modifier
+                    .width(capsuleWidth)
+                    .height(capsuleHeight)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+            ) {
+                // ElasticHighlight 弹性滑动药丸
+                val tabWidth = (capsuleWidth - innerPadding * 2) / tabs.size
+                val highlightWidth = tabWidth - 4.dp
+                val targetOffset = innerPadding + tabWidth * selectedTab + 2.dp
+
+                ElasticHighlight(
+                    targetOffset = targetOffset,
+                    blockWidth = highlightWidth,
+                    modifier = Modifier.align(Alignment.CenterStart)
+                )
+
+                // Tab 内容
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(60.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .padding(horizontal = innerPadding),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 选中项：浅色药丸高亮
-                    if (isSelected) {
-                        Box(
+                    tabs.forEach { (id, label, icon) ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .width(100.dp)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Color.White.copy(alpha = 0.15f))
-                        )
-                    }
-
-                    // Tab 内容
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onTabSelected(id) },
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = label,
-                            tint = if (isSelected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (isSelected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            }
-                        )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onTabSelected(id) }
+                                .weight(1f)
+                                .height(56.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = fixedIconColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = fixedIconColor
+                            )
+                        }
                     }
                 }
             }
