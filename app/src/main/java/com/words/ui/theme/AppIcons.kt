@@ -9,11 +9,16 @@ import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.unit.dp
 
 /**
- * 自定义 MIUIX 图标：SettingsFilled（设置，内圆与外部六边形之间填充）
+ * 自定义 MIUIX 图标：SettingsFilled（实心齿轮设置图标，官方库无此图标）
  *
- * 实现方式：外六边形（顺时针）+ 内圆（逆时针）两个子路径，
- * 用 NonZero 填充规则——同向累加、反向相消，外六边形填充、内圆挖空。
- * 数据来自 miuix-svgs/SettingsFilled.svg（与官方 MiuixIcons.Settings 同坐标）。
+ * 完整移植官方 miuix-svgs/SettingsFilled.svg 的全部 4 个子路径：
+ * 1. 外六边形（齿轮外齿）
+ * 2. 内菱形花瓣开口（齿轮中间镂空十字）
+ * 3. 外圈圆 r=200（齿轮主体环）
+ * 4. 内圈圆 r=112（中心孔）
+ *
+ * 填充规则 EvenOdd（与 SVG 声明的 fill-rule="evenodd" 一致）：
+ * 与子路径方向无关，奇数次穿越被填充、偶数次挖空，可靠复现官方渲染。
  */
 val SettingsFilled: ImageVector by lazy {
     ImageVector.Builder(
@@ -23,24 +28,24 @@ val SettingsFilled: ImageVector by lazy {
         viewportWidth = 1239.6f,
         viewportHeight = 1239.6f
     ).apply {
+        // SVG transform="matrix(1.0 0 0 -1.0 0.0 1239.6)"：翻转 Y 轴到屏幕坐标
         group(scaleY = -1f, translationY = 1239.6f) {
             addPath(
                 pathData = buildSettingsFilledPath(),
                 fill = SolidColor(Color.Black),
-                // NonZero：外六边形顺时针(+) + 内圆逆时针(-) → 中间填充、内圆挖空
-                pathFillType = PathFillType.NonZero
+                // EvenOdd：方向无关，与官方 SVG 完全一致
+                pathFillType = PathFillType.EvenOdd
             )
         }
     }.build()
 }
 
 /**
- * SettingsFilled 路径：外六边形（顺时针）+ 内圆（逆时针）。
- * 坐标与官方 MiuixIcons.Settings 一致。
+ * SettingsFilled 完整路径（坐标逐字移植自官方 SVG，未做任何修改）。
  */
 private fun buildSettingsFilledPath(): List<PathNode> {
     return listOf(
-        // ===== 外六边形（顺时针）=====
+        // ===== 子路径 1：外六边形（齿轮外齿）=====
         PathNode.MoveTo(643.8f, 108.3f),
         PathNode.QuadTo(653.8f, 110.3f, 666.8f, 116.3f),
         PathNode.QuadTo(679.8f, 122.3f, 694.8f, 131.3f),
@@ -85,16 +90,54 @@ private fun buildSettingsFilledPath(): List<PathNode> {
         PathNode.QuadTo(619.8f, 103.3f, 643.8f, 108.3f),
         PathNode.Close,
 
-        // ===== 内圆（逆时针，挖空）=====
+        // ===== 子路径 2：内菱形花瓣开口（齿轮中间镂空十字）=====
+        PathNode.MoveTo(234.8f, 438.3f),
+        PathNode.VerticalTo(807.3f),
+        PathNode.QuadTo(234.8f, 821.3f, 241.3f, 831.8f),
+        PathNode.QuadTo(247.8f, 842.3f, 262.8f, 851.3f),
+        PathNode.LineTo(587.8f, 1034.3f),
+        PathNode.QuadTo(606.8f, 1045.3f, 618.3f, 1045.8f),
+        PathNode.QuadTo(629.8f, 1046.3f, 646.8f, 1037.3f),
+        PathNode.LineTo(966.8f, 857.3f),
+        PathNode.QuadTo(991.8f, 843.3f, 998.8f, 831.3f),
+        PathNode.QuadTo(1005.8f, 819.3f, 1005.8f, 790.3f),
+        PathNode.VerticalTo(441.3f),
+        PathNode.QuadTo(1005.8f, 422.3f, 1000.8f, 410.8f),
+        PathNode.QuadTo(995.8f, 399.3f, 981.8f, 391.3f),
+        PathNode.LineTo(651.8f, 204.3f),
+        PathNode.QuadTo(632.8f, 193.3f, 620.3f, 193.3f),
+        PathNode.QuadTo(607.8f, 193.3f, 587.8f, 204.3f),
+        PathNode.LineTo(265.8f, 386.3f),
+        PathNode.QuadTo(247.8f, 396.3f, 241.3f, 406.8f),
+        PathNode.QuadTo(234.8f, 417.3f, 234.8f, 438.3f),
+        PathNode.Close,
+
+        // ===== 子路径 3：外圈圆 r=200（齿轮主体环）=====
+        PathNode.MoveTo(819.8f, 619.3f),
+        PathNode.QuadTo(819.8f, 674.3f, 792.8f, 719.8f),
+        PathNode.QuadTo(765.8f, 765.3f, 720.3f, 792.3f),
+        PathNode.QuadTo(674.8f, 819.3f, 619.8f, 819.3f),
+        PathNode.QuadTo(565.8f, 819.3f, 519.8f, 792.3f),
+        PathNode.QuadTo(473.8f, 765.3f, 446.8f, 719.8f),
+        PathNode.QuadTo(419.8f, 674.3f, 419.8f, 619.3f),
+        PathNode.QuadTo(419.8f, 565.3f, 446.8f, 519.3f),
+        PathNode.QuadTo(473.8f, 473.3f, 519.8f, 446.3f),
+        PathNode.QuadTo(565.8f, 419.3f, 619.8f, 419.3f),
+        PathNode.QuadTo(674.8f, 419.3f, 720.3f, 446.3f),
+        PathNode.QuadTo(765.8f, 473.3f, 792.8f, 519.3f),
+        PathNode.QuadTo(819.8f, 565.3f, 819.8f, 619.3f),
+        PathNode.Close,
+
+        // ===== 子路径 4：内圈圆 r=112（中心孔）=====
         PathNode.MoveTo(507.8f, 619.3f),
-        PathNode.QuadTo(507.8f, 573.3f, 540.8f, 540.3f),
-        PathNode.QuadTo(573.8f, 507.3f, 619.8f, 507.3f),
-        PathNode.QuadTo(666.8f, 507.3f, 699.3f, 540.3f),
-        PathNode.QuadTo(731.8f, 573.3f, 731.8f, 619.3f),
-        PathNode.QuadTo(731.8f, 666.3f, 699.3f, 698.8f),
-        PathNode.QuadTo(666.8f, 731.3f, 619.8f, 731.3f),
-        PathNode.QuadTo(573.8f, 731.3f, 540.8f, 698.8f),
-        PathNode.QuadTo(507.8f, 666.3f, 507.8f, 619.3f),
+        PathNode.QuadTo(507.8f, 666.3f, 540.8f, 698.8f),
+        PathNode.QuadTo(573.8f, 731.3f, 619.8f, 731.3f),
+        PathNode.QuadTo(666.8f, 731.3f, 699.3f, 698.8f),
+        PathNode.QuadTo(731.8f, 666.3f, 731.8f, 619.3f),
+        PathNode.QuadTo(731.8f, 573.3f, 699.3f, 540.3f),
+        PathNode.QuadTo(666.8f, 507.3f, 619.8f, 507.3f),
+        PathNode.QuadTo(573.8f, 507.3f, 540.8f, 540.3f),
+        PathNode.QuadTo(507.8f, 573.3f, 507.8f, 619.3f),
         PathNode.Close
     )
 }
