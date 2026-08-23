@@ -3,6 +3,7 @@ package com.words.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.words.data.local.entity.*
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,15 @@ interface WordBookDao {
 
     @Query("UPDATE word_books SET name = :name, totalGroups = :totalGroups WHERE id = :id")
     suspend fun update(id: Long, name: String, totalGroups: Int)
+
+    @Query("UPDATE word_books SET isCurrent = 0")
+    suspend fun clearCurrent()
+
+    @Query("UPDATE word_books SET isCurrent = 1 WHERE id = :id")
+    suspend fun setCurrent(id: Long)
+
+    @Query("UPDATE word_books SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
 }
 
 @Dao
@@ -35,6 +45,10 @@ interface WordGroupDao {
 
     @Query("SELECT * FROM word_groups WHERE bookId = :bookId ORDER BY groupIndex ASC")
     suspend fun getByBook(bookId: Long): List<WordGroupEntity>
+
+    @Transaction
+    @Query("SELECT * FROM word_groups WHERE bookId = :bookId ORDER BY groupIndex ASC")
+    suspend fun getGroupsWithEntries(bookId: Long): List<GroupWithEntries>
 
     @Query("DELETE FROM word_groups WHERE bookId = :bookId")
     suspend fun deleteByBook(bookId: Long)
@@ -53,6 +67,9 @@ interface WordEntryDao {
 
     @Query("SELECT * FROM word_entries WHERE groupId IN (:groupIds)")
     suspend fun getByGroups(groupIds: List<Long>): List<WordEntryEntity>
+
+    @Query("SELECT COUNT(*) FROM word_entries WHERE groupId IN (SELECT id FROM word_groups WHERE bookId = :bookId)")
+    suspend fun countByBook(bookId: Long): Int
 
     @Query("DELETE FROM word_entries WHERE groupId IN (SELECT id FROM word_groups WHERE bookId = :bookId)")
     suspend fun deleteByBook(bookId: Long)
@@ -80,6 +97,9 @@ interface WordMasteryDao {
 
     @Query("SELECT * FROM word_mastery WHERE bookId = :bookId")
     suspend fun getByBook(bookId: Long): List<WordMasteryEntity>
+
+    @Query("DELETE FROM word_mastery WHERE bookId = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 }
 
 @Dao
@@ -95,6 +115,9 @@ interface LearningProgressDao {
 
     @Query("SELECT * FROM learning_progress")
     fun observeAll(): Flow<List<LearningProgressEntity>>
+
+    @Query("DELETE FROM learning_progress WHERE bookId = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 }
 
 @Dao
@@ -122,6 +145,12 @@ interface SavedWordDao {
 
     @Query("SELECT * FROM saved_words WHERE wordId = :wordId LIMIT 1")
     suspend fun getByWordId(wordId: Long): SavedWordEntity?
+
+    @Query("SELECT * FROM saved_words WHERE bookId = :bookId")
+    suspend fun getAllByBook(bookId: Long): List<SavedWordEntity>
+
+    @Query("DELETE FROM saved_words WHERE wordId = :wordId")
+    suspend fun deleteByWordId(wordId: Long)
 }
 
 @Dao

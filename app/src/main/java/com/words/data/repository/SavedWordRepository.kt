@@ -37,6 +37,13 @@ class SavedWordRepository(
 
     suspend fun isSaved(word: String): Boolean = dao.getByWord(word) != null
 
+    /** 某词书内已收藏单词的 wordId 集合。 */
+    suspend fun getSavedWordIdsByBook(bookId: Long): Set<Long> =
+        dao.getAllByBook(bookId).mapNotNull { it.wordId }.toSet()
+
+    /** 按 wordId 移除收藏（用于详情页取消收藏）。 */
+    suspend fun removeByWordId(wordId: Long) = dao.deleteByWordId(wordId)
+
     /**
      * 背诵成功 +1；达到 2 次自动移除，返回是否被移除。
      */

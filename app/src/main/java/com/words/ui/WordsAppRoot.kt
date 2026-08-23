@@ -32,6 +32,7 @@ import com.words.ui.screen.SavedWordsScreen
 import com.words.ui.screen.StatsScreen
 import com.words.ui.screen.StudyScreen
 import com.words.ui.screen.settings.AboutPage
+import com.words.ui.screen.settings.BookDetailPage
 import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.StudySettingsPage
 import com.words.ui.screen.settings.ThemePage
@@ -70,6 +71,8 @@ fun WordsAppRoot() {
 
         // 子页面状态
         var subPage by remember { mutableStateOf<String?>(null) }
+        // 词书详情页选中的词书 id
+        var detailBookId by remember { mutableStateOf<Long?>(null) }
         // 退场期间保持渲染的子页面
         var renderedSubPage by remember { mutableStateOf<String?>(null) }
         if (subPage != null) renderedSubPage = subPage
@@ -149,7 +152,23 @@ fun WordsAppRoot() {
                     when (renderedSubPage) {
                         Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeSubPage() })
                         Routes.STUDY -> StudyScreen(onClose = { closeSubPage() })
-                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { closeSubPage() })
+                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(
+                            onBack = { closeSubPage() },
+                            onOpenDetail = { id ->
+                                detailBookId = id
+                                openSubPage(Routes.BOOK_DETAIL)
+                            }
+                        )
+                        Routes.BOOK_DETAIL -> {
+                            val id = detailBookId
+                            if (id != null) {
+                                BookDetailPage(
+                                    bookId = id,
+                                    onBack = { closeSubPage() },
+                                    onDeleted = { closeSubPage() }
+                                )
+                            }
+                        }
                         Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { closeSubPage() })
                         Routes.SETTINGS_THEME -> ThemePage(onBack = { closeSubPage() })
                         Routes.SETTINGS_ABOUT -> AboutPage(onBack = { closeSubPage() })

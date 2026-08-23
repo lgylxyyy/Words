@@ -9,6 +9,7 @@ object Routes {
     const val SETTINGS = "settings"
 
     // 设置页二级/三级页面
+    const val BOOK_DETAIL = "book_detail"                        // 词书详情（四级）
     const val SETTINGS_WORD_BOOK = "settings/wordbook"           // 词书管理（三级）
     const val SETTINGS_STUDY = "settings/study"                  // 学习设置（二级）
     const val SETTINGS_THEME = "settings/theme"                  // 深色模式（二级）

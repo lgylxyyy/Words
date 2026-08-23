@@ -38,9 +38,11 @@ class StudyRepository(
      * 获取当前学习词书：优先取有进度的，否则取最新导入的。
      */
     suspend fun getActiveBook(): WordBookEntity? {
-        val progressBooks = progressDao.observeAll().first().map { it.bookId }
         val books = wordBookDao.observeAll().first()
-        // 有进度的书优先
+        // 优先 isCurrent 标记的当前词书
+        books.firstOrNull { it.isCurrent }?.let { return it }
+        // 回退：有进度的书优先，否则最新导入
+        val progressBooks = progressDao.observeAll().first().map { it.bookId }
         progressBooks.forEach { pid ->
             books.firstOrNull { it.id == pid }?.let { return it }
         }

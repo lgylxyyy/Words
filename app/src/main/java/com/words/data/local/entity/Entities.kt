@@ -1,8 +1,19 @@
 package com.words.data.local.entity
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
+
+/**
+ * 一组单词及其全部条目（主词 + 派生词），用于词书详情页展示。
+ */
+data class GroupWithEntries(
+    @Embedded val group: WordGroupEntity,
+    @Relation(parentColumn = "id", entityColumn = "groupId")
+    val entries: List<WordEntryEntity>
+)
 
 /**
  * 词书表
@@ -12,7 +23,8 @@ data class WordBookEntity(
     @PrimaryKey val id: Long,
     val name: String,
     val totalGroups: Int,
-    val importTime: Long
+    val importTime: Long,
+    val isCurrent: Boolean = false  // 是否为当前学习词书
 )
 
 /**

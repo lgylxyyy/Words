@@ -6,6 +6,7 @@ import com.words.data.repository.*
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.words.viewmodel.BookDetailViewModel
 import com.words.viewmodel.HomeViewModel
 import com.words.viewmodel.SavedWordsViewModel
 import com.words.viewmodel.StudySettingsViewModel
@@ -28,7 +29,10 @@ class AppContainer(private val app: WordsApp) {
             database,
             database.wordBookDao(),
             database.wordGroupDao(),
-            database.wordEntryDao()
+            database.wordEntryDao(),
+            database.wordMasteryDao(),
+            database.learningProgressDao(),
+            database.savedWordDao()
         )
     }
 
@@ -76,6 +80,9 @@ object AppViewModelProvider {
                 container.studyRepository,
                 getSettings = { container.studySettingsRepository.getSettings() }
             )
+        }
+        initializer {
+            BookDetailViewModel(container.wordBookRepository, container.savedWordRepository)
         }
     }
 }

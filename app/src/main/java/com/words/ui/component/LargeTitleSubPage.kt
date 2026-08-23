@@ -29,6 +29,7 @@ fun LargeTitleSubPage(
     title: String,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    actions: @Composable (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val scrollBehavior = MiuixScrollBehavior(state = rememberTopAppBarState())
@@ -45,6 +46,9 @@ fun LargeTitleSubPage(
                             Icon(MiuixIcons.ChevronBackward, contentDescription = "返回")
                         }
                     }
+                },
+                actions = {
+                    actions?.invoke()
                 }
             )
         }

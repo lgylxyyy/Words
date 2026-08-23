@@ -19,7 +19,7 @@ import com.words.data.local.entity.*
         StudySettingsEntity::class,
         StudyRecordEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,7 +44,22 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "words.db"
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build().also { instance = it }
+            }
+        }
+
+        /**
+         * v1→v2：word_books 增加 isCurrent 列，并将最新导入的词书设为当前。
+         */
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE word_books ADD COLUMN isCurrent INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE word_books SET isCurrent = 1 WHERE id = " +
+                        "(SELECT id FROM word_books ORDER BY importTime DESC LIMIT 1)"
+                )
             }
         }
     }
