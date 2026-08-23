@@ -57,7 +57,7 @@ fun SettingsScreen(
     } ?: "阅读"
     val groups = current?.groupsPerSession?.let { "$it 组" } ?: "20 组"
 
-    LargeTitleSubPage(title = "设置", onBack = onBack) {
+    LargeTitleSubPage(title = "设置", onBack = onBack, showBackButton = false) {
         Spacer(modifier = Modifier.height(4.dp))
 
         // 词书管理

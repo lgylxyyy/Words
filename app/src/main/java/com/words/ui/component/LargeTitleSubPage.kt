@@ -28,6 +28,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 fun LargeTitleSubPage(
     title: String,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val scrollBehavior = MiuixScrollBehavior(state = rememberTopAppBarState())
@@ -39,8 +40,10 @@ fun LargeTitleSubPage(
                 largeTitle = title,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(MiuixIcons.ChevronBackward, contentDescription = "返回")
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(MiuixIcons.ChevronBackward, contentDescription = "返回")
+                        }
                     }
                 }
             )

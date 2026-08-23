@@ -152,11 +152,11 @@ fun WordsAppRoot() {
                     progress.collect { event ->
                         subPageProgress = event.progress
                     }
-                    // 完成：从当前位置滑出后移除
-                    subPage = null
+                    // 完成：先滑出（subPage 仍非空，showSubPage 保持 true），再移除
                     animate(subPageProgress, 1f, animationSpec = tween(250)) { value, _ ->
                         subPageProgress = value
                     }
+                    subPage = null
                     subPageProgress = 0f
                 } catch (_: CancellationException) {
                     // 取消：滑回原位
