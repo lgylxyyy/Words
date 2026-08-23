@@ -77,7 +77,7 @@ fun HomeScreen(
             icon = MiuixIcons.Edit,
             label = "学习",
             onClick = {
-                // Phase 2：无进度 → 起始组选择器；有进度 → 继续学习
+                onNavigateTo(com.words.ui.navigation.Routes.STUDY)
             }
         )
 

@@ -30,6 +30,7 @@ import com.words.ui.navigation.Routes
 import com.words.ui.screen.HomeScreen
 import com.words.ui.screen.SavedWordsScreen
 import com.words.ui.screen.StatsScreen
+import com.words.ui.screen.StudyScreen
 import com.words.ui.screen.settings.AboutPage
 import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.StudySettingsPage
@@ -147,6 +148,7 @@ fun WordsAppRoot() {
                 ) {
                     when (renderedSubPage) {
                         Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeSubPage() })
+                        Routes.STUDY -> StudyScreen(onClose = { closeSubPage() })
                         Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { closeSubPage() })
                         Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { closeSubPage() })
                         Routes.SETTINGS_THEME -> ThemePage(onBack = { closeSubPage() })

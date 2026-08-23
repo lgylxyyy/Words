@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.words.viewmodel.HomeViewModel
 import com.words.viewmodel.SavedWordsViewModel
 import com.words.viewmodel.StudySettingsViewModel
+import com.words.viewmodel.StudyViewModel
 import com.words.viewmodel.WordBookViewModel
 
 /**
@@ -38,6 +39,16 @@ class AppContainer(private val app: WordsApp) {
     val studyRecordRepository: StudyRecordRepository by lazy {
         StudyRecordRepository(database.studyRecordDao())
     }
+
+    val studyRepository: StudyRepository by lazy {
+        StudyRepository(
+            database.wordBookDao(),
+            database.wordGroupDao(),
+            database.wordEntryDao(),
+            database.learningProgressDao(),
+            database.studyRecordDao()
+        )
+    }
 }
 
 /**
@@ -59,6 +70,12 @@ object AppViewModelProvider {
         }
         initializer {
             SavedWordsViewModel(container.savedWordRepository)
+        }
+        initializer {
+            StudyViewModel(
+                container.studyRepository,
+                getSettings = { container.studySettingsRepository.getSettings() }
+            )
         }
     }
 }
