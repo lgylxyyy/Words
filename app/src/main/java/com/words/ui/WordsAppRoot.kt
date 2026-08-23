@@ -1,10 +1,8 @@
 package com.words.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,6 +36,7 @@ import com.words.ui.screen.settings.ThemePage
 import com.words.ui.screen.settings.WordBookPage
 import com.words.ui.theme.WordsTheme
 import com.words.viewmodel.StudySettingsViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -45,7 +46,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 应用根：主题 + HorizontalPager(Tab) + 子页面覆盖层 + 胶囊导航（高斯模糊）。
  *
  * Tab 切换：HorizontalPager 跟手滑动，页面背景统一。
- * 子页面：从右侧划入覆盖。
+ * 子页面：进入从右滑入，返回支持预见式手势（跟手滑出）+ 按钮滑出。
  */
 @Composable
 fun WordsAppRoot() {
@@ -59,14 +60,28 @@ fun WordsAppRoot() {
         val coroutineScope = rememberCoroutineScope()
         val pagerState = rememberPagerState(pageCount = { 3 })
 
-        // 高斯模糊捕获层：主内容渲染进 GraphicsLayer，供胶囊读取
+        // 高斯模糊捕获层
         val graphicsLayer = rememberGraphicsLayer()
         val backdrop = rememberLayerBackdrop(graphicsLayer)
 
         // 子页面状态
         var subPage by remember { mutableStateOf<String?>(null) }
+        // 退场期间保持渲染的子页面（进入新页时更新）
+        var renderedSubPage by remember { mutableStateOf<String?>(null) }
+        if (subPage != null) renderedSubPage = subPage
+        // 退场进度 0..1（0=原位，1=完全滑出）
+        val backAnim = remember { Animatable(0f) }
 
         val showCapsule = subPage == null
+        val showSubPage = subPage != null || backAnim.value > 0f
+
+        // 打开子页面：从右侧滑入
+        LaunchedEffect(subPage) {
+            if (subPage != null) {
+                backAnim.snapTo(1f)
+                backAnim.animateTo(0f, tween(350))
+            }
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             // === 主内容（捕获进 GraphicsLayer，背景统一为 surface） ===
@@ -93,27 +108,42 @@ fun WordsAppRoot() {
                     }
                 }
 
-                // 子页面（右侧划入覆盖 + 返回划出）
-                AnimatedVisibility(
-                    visible = subPage != null,
-                    enter = slideInHorizontally(tween(350)) { it },
-                    exit = slideOutHorizontally(tween(350)) { it },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    when (subPage) {
-                        Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
-                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
-                        Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
-                        Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
-                        Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
-                        else -> {}
+                // === 子页面覆盖层（预见式返回 + 滑入/滑出） ===
+                if (showSubPage) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationX = backAnim.value * size.width
+                            }
+                    ) {
+                        when (renderedSubPage) {
+                            Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
+                            Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
+                            Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
+                            Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
+                            Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
+                            else -> {}
+                        }
                     }
                 }
             }
 
-            // === 返回键拦截 ===
-            BackHandler(enabled = subPage != null) {
-                subPage = null
+            // === 返回：预见式手势 + 按钮 ===
+            PredictiveBackHandler(enabled = subPage != null) { progress ->
+                try {
+                    // 手势进行中：进度驱动子页面跟手平移
+                    progress.collect { event ->
+                        backAnim.snapTo(event.progress)
+                    }
+                    // 手势/按钮完成：从当前位置滑出后移除
+                    subPage = null
+                    backAnim.animateTo(1f, tween(250))
+                    backAnim.snapTo(0f)
+                } catch (_: CancellationException) {
+                    // 手势取消：滑回原位
+                    backAnim.animateTo(0f, tween(250))
+                }
             }
 
             // === 胶囊导航栏（高斯模糊底座） ===
