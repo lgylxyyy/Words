@@ -31,6 +31,25 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
+ * 查询 SAF 文件的显示名称（DISPLAY_NAME），回退到文档 ID。
+ */
+private fun queryDisplayName(context: android.content.Context, uri: Uri): String {
+    return try {
+        context.contentResolver.query(
+            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getString(0) ?: "词书"
+            } else {
+                "词书"
+            }
+        } ?: "词书"
+    } catch (_: Exception) {
+        "词书"
+    }
+}
+
+/**
  * 词书管理三级页面：
  * - 顶部：导入词书（无小标题）
  * - 下方：选择词书（SmallTitle 小标题）+ 词书列表
@@ -49,9 +68,10 @@ fun WordBookPage(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
+            // 同步读完字节后再关流，避免异步解析时流已关闭（Stream Closed Bug）
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "词书"
-                viewModel.importExcel(stream, name)
+                val bytes = stream.readBytes()
+                viewModel.importExcel(bytes, queryDisplayName(context, uri))
             }
         }
     }

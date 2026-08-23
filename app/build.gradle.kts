@@ -101,9 +101,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
 
-    // ===== Apache POI（Excel 解析，降级方案 poi-ooxml-lite）=====
+    // ===== Apache POI（Excel 解析）=====
+    // poi-ooxml 提供 XSSFWorkbookFactory（解析 .xlsx），内置 poi-ooxml-lite schema
     implementation("org.apache.poi:poi:5.2.5")
-    implementation("org.apache.poi:poi-ooxml-lite:5.2.5")
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 
     // ===== Activity / Lifecycle =====

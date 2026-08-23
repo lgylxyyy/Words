@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 
 /**
@@ -38,18 +39,25 @@ class WordBookViewModel(
 
     /**
      * 解析并导入词书（IO 线程）。
+     *
+     * @param bytes 已完整读出的文件字节（防止调用方关闭流后异步解析失败）
      */
-    fun importExcel(inputStream: InputStream, bookName: String) {
+    fun importExcel(bytes: ByteArray, bookName: String) {
         _importState.value = ImportState.Importing
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                ExcelParser.parse(inputStream, bookName)
+                ExcelParser.parse(ByteArrayInputStream(bytes), bookName)
             }
             if (result == null) {
                 _importState.value = ImportState.Error
             } else {
-                wordBookRepository.importBook(result.book, result.groups, result.entries)
-                _importState.value = ImportState.Success(result.book.name)
+                try {
+                    wordBookRepository.importBook(result.book, result.groups, result.entries)
+                    _importState.value = ImportState.Success(result.book.name)
+                } catch (e: Exception) {
+                    // 同名词书重复导入（主键冲突）等异常
+                    _importState.value = ImportState.Error
+                }
             }
         }
     }
