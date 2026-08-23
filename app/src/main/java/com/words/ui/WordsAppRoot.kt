@@ -123,24 +123,24 @@ fun WordsAppRoot() {
                         )
                     }
                 }
+            }
 
-                // === 子页面覆盖层（预见式返回 + 滑入/滑出） ===
-                if (showSubPage) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                translationX = subPageProgress * size.width
-                            }
-                    ) {
-                        when (renderedSubPage) {
-                            Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
-                            Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
-                            Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
-                            Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
-                            Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
-                            else -> {}
+            // === 子页面覆盖层（不受主画面推开影响，独立全屏） ===
+            if (showSubPage) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = subPageProgress * size.width
                         }
+                ) {
+                    when (renderedSubPage) {
+                        Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
+                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
+                        Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
+                        Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
+                        Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
+                        else -> {}
                     }
                 }
             }
