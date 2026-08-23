@@ -120,7 +120,7 @@ fun CapsuleNavigationBar(
                         .offset(x = pillStart)
                         .width(pillWidth)
                         .fillMaxSize()
-                        .padding(vertical = 6.dp, horizontal = 2.dp)
+                        .padding(vertical = 2.dp, horizontal = 2.dp)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f))
                 )

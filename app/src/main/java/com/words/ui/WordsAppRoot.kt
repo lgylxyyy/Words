@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.words.ui.screen.settings.StudySettingsPage
 import com.words.ui.screen.settings.ThemePage
 import com.words.ui.screen.settings.WordBookPage
 import com.words.ui.theme.WordsTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.words.viewmodel.StudySettingsViewModel
 import kotlinx.coroutines.launch
 
@@ -66,10 +68,12 @@ fun WordsAppRoot() {
         val showCapsule = subPage == null
 
         Box(modifier = Modifier.fillMaxSize()) {
-            // === 主内容：HorizontalPager ===
+            // === 主内容：HorizontalPager（统一背景色） ===
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MiuixTheme.colorScheme.background),
                 userScrollEnabled = subPage == null,
                 verticalAlignment = Alignment.Top
             ) { page ->
