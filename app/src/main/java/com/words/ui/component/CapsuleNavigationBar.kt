@@ -98,7 +98,7 @@ fun CapsuleNavigationBar(
             modifier = Modifier
                 .width(capsuleWidth)
                 .height(capsuleHeight)
-                .background(capsuleBaseColor)
+                .background(capsuleBaseColor, capsuleShape)
                 .textureBlur(
                     backdrop = backdrop,
                     shape = capsuleShape,
