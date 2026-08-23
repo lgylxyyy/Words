@@ -1,7 +1,7 @@
 package com.words.ui
 
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,8 +46,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 应用根：主题 + HorizontalPager(Tab) + 子页面覆盖层 + 胶囊导航（高斯模糊）。
  *
- * Tab 切换：HorizontalPager 跟手滑动，页面背景统一。
- * 子页面：进入从右滑入，返回支持预见式手势（跟手滑出）+ 按钮滑出。
+ * 子页面动画：
+ * - 打开：从右滑入，底部主画面被向左推开一小段（异步）
+ * - 返回：预见式手势跟手滑出，主画面推回
+ * - 全程无闪屏（进度先置1再显示）
  */
 @Composable
 fun WordsAppRoot() {
@@ -57,7 +60,7 @@ fun WordsAppRoot() {
     val themeMode = settings?.themeMode ?: "system"
 
     WordsTheme(themeMode = themeMode) {
-        val coroutineScope = rememberCoroutineScope()
+        val scope = rememberCoroutineScope()
         val pagerState = rememberPagerState(pageCount = { 3 })
 
         // 高斯模糊捕获层
@@ -66,20 +69,28 @@ fun WordsAppRoot() {
 
         // 子页面状态
         var subPage by remember { mutableStateOf<String?>(null) }
-        // 退场期间保持渲染的子页面（进入新页时更新）
+        // 退场期间保持渲染的子页面
         var renderedSubPage by remember { mutableStateOf<String?>(null) }
         if (subPage != null) renderedSubPage = subPage
-        // 退场进度 0..1（0=原位，1=完全滑出）
-        val backAnim = remember { Animatable(0f) }
+        // 子页面进度：0=展开，1=完全在屏外
+        var subPageProgress by remember { mutableFloatStateOf(0f) }
 
         val showCapsule = subPage == null
-        val showSubPage = subPage != null || backAnim.value > 0f
+        val showSubPage = subPage != null || subPageProgress > 0f
 
-        // 打开子页面：从右侧滑入
+        // 打开子页面：先同步置屏外，避免闪屏
+        fun openSubPage(route: String) {
+            subPageProgress = 1f
+            subPage = route
+        }
+
+        // 打开动画：从屏外滑入
         LaunchedEffect(subPage) {
             if (subPage != null) {
-                backAnim.snapTo(1f)
-                backAnim.animateTo(0f, tween(350))
+                subPageProgress = 1f
+                animate(subPageProgress, 0f, animationSpec = tween(350)) { value, _ ->
+                    subPageProgress = value
+                }
             }
         }
 
@@ -88,6 +99,11 @@ fun WordsAppRoot() {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer {
+                        // 打开子页面时，主画面被向左推开一小段（异步）
+                        val pushPx = 20.dp.toPx()
+                        translationX = -(1f - subPageProgress) * pushPx
+                    }
                     .background(MiuixTheme.colorScheme.surface)
                     .layerBackdrop(backdrop)
             ) {
@@ -99,10 +115,10 @@ fun WordsAppRoot() {
                     verticalAlignment = Alignment.Top
                 ) { page ->
                     when (page) {
-                        0 -> HomeScreen(onNavigateTo = { route -> subPage = route })
+                        0 -> HomeScreen(onNavigateTo = { route -> openSubPage(route) })
                         1 -> StatsScreen()
                         2 -> SettingsScreen(
-                            onNavigateTo = { route -> subPage = route },
+                            onNavigateTo = { route -> openSubPage(route) },
                             onBack = {}
                         )
                     }
@@ -114,7 +130,7 @@ fun WordsAppRoot() {
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                translationX = backAnim.value * size.width
+                                translationX = subPageProgress * size.width
                             }
                     ) {
                         when (renderedSubPage) {
@@ -132,17 +148,21 @@ fun WordsAppRoot() {
             // === 返回：预见式手势 + 按钮 ===
             PredictiveBackHandler(enabled = subPage != null) { progress ->
                 try {
-                    // 手势进行中：进度驱动子页面跟手平移
+                    // 手势进行中：跟手平移
                     progress.collect { event ->
-                        backAnim.snapTo(event.progress)
+                        subPageProgress = event.progress
                     }
-                    // 手势/按钮完成：从当前位置滑出后移除
+                    // 完成：从当前位置滑出后移除
                     subPage = null
-                    backAnim.animateTo(1f, tween(250))
-                    backAnim.snapTo(0f)
+                    animate(subPageProgress, 1f, animationSpec = tween(250)) { value, _ ->
+                        subPageProgress = value
+                    }
+                    subPageProgress = 0f
                 } catch (_: CancellationException) {
-                    // 手势取消：滑回原位
-                    backAnim.animateTo(0f, tween(250))
+                    // 取消：滑回原位
+                    animate(subPageProgress, 0f, animationSpec = tween(250)) { value, _ ->
+                        subPageProgress = value
+                    }
                 }
             }
 
@@ -158,7 +178,7 @@ fun WordsAppRoot() {
                         backdrop = backdrop,
                         selectedTab = pagerState.currentPage,
                         onTabSelected = { page ->
-                            coroutineScope.launch {
+                            scope.launch {
                                 pagerState.animateScrollToPage(page)
                             }
                         }
