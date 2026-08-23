@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -60,28 +60,30 @@ fun CapsuleNavigationBar(
         Triple(2, "设置", SettingsFilled)
     )
 
-    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isSystemInDarkTheme()
     val fixedIconColor = if (isDark) Color.White else Color.Black
     // 边框：亮色模式细黑线，暗色模式细白线（半透明，不突兀）
     val borderColor = if (isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.1f)
     // 底座背景：亮色浅灰，暗色深灰
     val capsuleBg = if (isDark) Color(0xFF2A2A2A) else Color(0xFFF0F0F0)
 
-    BoxWithConstraints {
+    BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             val capsuleWidth = maxWidth * 0.55f
             val capsuleHeight = 60.dp
             val cornerRadius = capsuleHeight / 2
             val innerPadding = 6.dp
 
-            // === 磨砂底座 + 阴影 + 白色细边 ===
-            Box(
-                modifier = Modifier
-                    .width(capsuleWidth)
-                    .height(capsuleHeight)
-                    .shadow(8.dp, RoundedCornerShape(cornerRadius), ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.1f))
-                    .clip(RoundedCornerShape(cornerRadius))
-                    .background(capsuleBg)
-                    .border(0.5.dp, borderColor, RoundedCornerShape(cornerRadius))
+            // === 磨砂底座 + 白色细边 ===
+                Box(
+                    modifier = Modifier
+                        .width(capsuleWidth)
+                        .height(capsuleHeight)
+                        .clip(RoundedCornerShape(cornerRadius))
+                        .background(capsuleBg)
+                        .border(0.5.dp, borderColor, RoundedCornerShape(cornerRadius))
             ) {
                 // === 高亮药丸（弹性滑动） ===
                 val tabWidth = (capsuleWidth - innerPadding * 2) / tabs.size
@@ -120,7 +122,7 @@ fun CapsuleNavigationBar(
                         .fillMaxSize()
                         .padding(vertical = 6.dp, horizontal = 2.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(if (isDark) Color.White.copy(alpha = 0.15f) else Color.White)
+                        .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f))
                 )
 
                 // === Tab 内容 ===
