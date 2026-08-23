@@ -160,8 +160,8 @@ fun WordsAppRoot() {
                                 }
                         ) {
                             when (entry.route) {
-                                Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeTopPage() })
-                                Routes.STUDY -> StudyScreen(onClose = { closeTopPage() })
+                                Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeTopPage() }, backdrop = backdrop)
+                                Routes.STUDY -> StudyScreen(onClose = { closeTopPage() }, backdrop = backdrop)
                                 Routes.SETTINGS_WORD_BOOK -> WordBookPage(
                                     onBack = { closeTopPage() },
                                     onOpenDetail = { id -> openSubPage(Routes.BOOK_DETAIL, id) }

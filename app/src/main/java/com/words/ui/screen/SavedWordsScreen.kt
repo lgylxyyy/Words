@@ -47,6 +47,7 @@ import com.words.ui.tts.rememberWordTts
 @Composable
 fun SavedWordsScreen(
     onBack: () -> Unit,
+    backdrop: top.yukonga.miuix.kmp.blur.Backdrop? = null,
     viewModel: SavedWordsViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val words by viewModel.words.collectAsState()
