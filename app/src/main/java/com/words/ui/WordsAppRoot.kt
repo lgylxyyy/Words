@@ -102,7 +102,7 @@ fun WordsAppRoot() {
                     .graphicsLayer {
                         // 打开子页面时，主画面被向左推开一小段（异步）
                         val pushPx = 20.dp.toPx()
-                        translationX = -(1f - subPageProgress) * pushPx
+                        translationX = if (showSubPage) -(1f - subPageProgress) * pushPx else 0f
                     }
                     .background(MiuixTheme.colorScheme.surface)
                     .layerBackdrop(backdrop)
