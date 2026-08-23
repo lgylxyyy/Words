@@ -88,6 +88,18 @@ fun BookDetailPage(
     var showDeleteBook by remember { mutableStateOf(false) }
     val renameState = remember { TextFieldState() }
 
+    // 预热弹窗测量：ListPopupLayout 的 parentBounds/尺寸首次打开才测量（晚一帧），
+    // 动画已启动导致首次弹出闪烁。这里把弹窗渲染到屏外完成一次测量（不可见），
+    // 之后每次弹出都平滑、无闪烁。
+    var menuWarmup by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        menuWarmup = true
+        showMenu = true
+        kotlinx.coroutines.delay(50)
+        showMenu = false
+        menuWarmup = false
+    }
+
     // 导出：SAF 选择保存位置
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(
@@ -131,6 +143,10 @@ fun BookDetailPage(
                                 popupMargin: IntRect,
                                 alignment: PopupPositionProvider.Align,
                             ): IntOffset {
+                                // 预热阶段渲染到屏外（不可见），只完成测量
+                                if (menuWarmup) {
+                                    return IntOffset(100000, 100000)
+                                }
                                 // 菜单右上角对齐三个点按钮右上角（"在三个点上"）
                                 return IntOffset(
                                     x = anchorBounds.right - popupContentSize.width - popupMargin.right,
