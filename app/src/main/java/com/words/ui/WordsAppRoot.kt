@@ -84,6 +84,17 @@ fun WordsAppRoot() {
             subPage = route
         }
 
+        // 关闭子页面（顶部返回按钮）：滑出动画后移除
+        fun closeSubPage() {
+            scope.launch {
+                animate(subPageProgress, 1f, animationSpec = tween(250)) { value, _ ->
+                    subPageProgress = value
+                }
+                subPage = null
+                subPageProgress = 0f
+            }
+        }
+
         // 打开动画：从屏外滑入
         LaunchedEffect(subPage) {
             if (subPage != null) {
@@ -135,24 +146,24 @@ fun WordsAppRoot() {
                         }
                 ) {
                     when (renderedSubPage) {
-                        Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
-                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
-                        Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
-                        Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
-                        Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
+                        Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeSubPage() })
+                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { closeSubPage() })
+                        Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { closeSubPage() })
+                        Routes.SETTINGS_THEME -> ThemePage(onBack = { closeSubPage() })
+                        Routes.SETTINGS_ABOUT -> AboutPage(onBack = { closeSubPage() })
                         else -> {}
                     }
                 }
             }
 
-            // === 返回：预见式手势 + 按钮 ===
+            // === 返回：系统手势预见式跟手 ===
             PredictiveBackHandler(enabled = subPage != null) { progress ->
                 try {
                     // 手势进行中：跟手平移
                     progress.collect { event ->
                         subPageProgress = event.progress
                     }
-                    // 完成：先滑出（subPage 仍非空，showSubPage 保持 true），再移除
+                    // 完成：从当前位置滑出后移除
                     animate(subPageProgress, 1f, animationSpec = tween(250)) { value, _ ->
                         subPageProgress = value
                     }
