@@ -109,7 +109,7 @@ fun CapsuleNavigationBar(
         ) {
             // === 高亮药丸（弹性滑动，两侧间隙2dp） ===
             val tabWidth = capsuleWidth / tabs.size
-            val pillWidth = tabWidth - 4.dp
+            val pillWidth = tabWidth - 6.dp
 
             // 药丸中心目标位置
             val targetCenter = capsuleWidth * (selectedTab + 0.5f) / tabs.size
@@ -121,16 +121,16 @@ fun CapsuleNavigationBar(
                 ),
                 label = "pill_center"
             )
-            // 计算起始位置；夹紧到胶囊边缘 2dp（撞墙效果）
+            // 计算起始位置；夹紧到胶囊边缘 3dp（撞墙效果）
             val pillStart = (animatedCenter - pillWidth / 2)
-                .coerceIn(2.dp, capsuleWidth - pillWidth - 2.dp)
+                .coerceIn(3.dp, capsuleWidth - pillWidth - 3.dp)
 
             Box(
                 modifier = Modifier
                     .offset(x = pillStart)
                     .width(pillWidth)
                     .fillMaxSize()
-                    .padding(vertical = 2.dp)
+                    .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(percent = 50))
                     .background(pillColor)
             )
