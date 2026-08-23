@@ -1,8 +1,10 @@
 package com.words.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,14 +14,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,9 +65,6 @@ fun WordsAppRoot() {
 
         // 子页面状态
         var subPage by remember { mutableStateOf<String?>(null) }
-        // 预见式返回进度
-        var backProgress by remember { mutableFloatStateOf(0f) }
-        var isBackAnimating by remember { mutableStateOf(false) }
 
         val showCapsule = subPage == null
 
@@ -96,35 +93,20 @@ fun WordsAppRoot() {
                     }
                 }
 
-                // 子页面（右侧划入覆盖）
-                if (subPage != null) {
-                    val translationX by animateFloatAsState(
-                        targetValue = if (isBackAnimating) backProgress * 400f else 0f,
-                        animationSpec = if (isBackAnimating) tween(0) else tween(350),
-                        label = "subpage_tx"
-                    )
-                    val alpha by animateFloatAsState(
-                        targetValue = if (isBackAnimating) 1f - backProgress * 0.3f else 1f,
-                        animationSpec = if (isBackAnimating) tween(0) else tween(350),
-                        label = "subpage_alpha"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                this.translationX = translationX
-                                this.alpha = alpha
-                            }
-                    ) {
-                        when (subPage) {
-                            Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
-                            Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
-                            Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
-                            Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
-                            Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
-                            else -> {}
-                        }
+                // 子页面（右侧划入覆盖 + 返回划出）
+                AnimatedVisibility(
+                    visible = subPage != null,
+                    enter = slideInHorizontally(tween(350)) { it },
+                    exit = slideOutHorizontally(tween(350)) { it },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    when (subPage) {
+                        Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { subPage = null })
+                        Routes.SETTINGS_WORD_BOOK -> WordBookPage(onBack = { subPage = null })
+                        Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { subPage = null })
+                        Routes.SETTINGS_THEME -> ThemePage(onBack = { subPage = null })
+                        Routes.SETTINGS_ABOUT -> AboutPage(onBack = { subPage = null })
+                        else -> {}
                     }
                 }
             }
