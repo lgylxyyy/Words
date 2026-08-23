@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -208,6 +209,11 @@ fun BookDetailPage(
             TextField(
                 state = renameState,
                 label = "词书名（最多 10 字）",
+                useLabelAsPlaceholder = true, // 输入时提示词不上浮，空时显示灰色提示
+                inputTransformation = remember {
+                    // 最多 10 字符：超过时拒绝该次输入（与 InputTransformation.maxLength 同款实现）
+                    InputTransformation { if (length > 10) revertAllChanges() }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))
