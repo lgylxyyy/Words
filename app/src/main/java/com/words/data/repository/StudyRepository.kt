@@ -13,15 +13,12 @@ import com.words.data.local.entity.WordGroupEntity
 import kotlinx.coroutines.flow.first
 
 /**
- * 一次学习会话的卡片（一组 = 主词 + 派生词，逐词展示）。
+ * 一次学习会话中的一个单词组（主词 + 派生词）。
  */
-data class StudyCard(
-    val word: String,
-    val phonetic: String,
-    val definition: String,
-    val isMainWord: Boolean,
+data class StudyGroup(
     val groupId: Long,
-    val wordId: Long
+    val groupIndex: Int,
+    val entries: List<WordEntryEntity>  // 已按主词在前排好序
 )
 
 /**
@@ -51,41 +48,27 @@ class StudyRepository(
 
     suspend fun getProgress(bookId: Long): LearningProgressEntity? = progressDao.getByBook(bookId)
 
-    suspend fun getGroups(bookId: Long): List<WordGroupEntity> = wordGroupDao.getByBook(bookId)
-
-    suspend fun getEntries(groupId: Long): List<WordEntryEntity> = wordEntryDao.getByGroup(groupId)
-
     /**
-     * 构建一次学习会话的卡片列表。
-     * 从 currentGroupIndex 起取 groupCount 组，展开为主词+派生词。
+     * 构建一次学习会话的组列表。
+     * 从 currentGroupIndex 起取 groupCount 组，每组包含主词+派生词。
      */
     suspend fun buildSession(
         bookId: Long,
         currentGroupIndex: Int,
         groupCount: Int
-    ): List<StudyCard> {
+    ): List<StudyGroup> {
         val groups = wordGroupDao.getByBook(bookId)
             .filter { it.groupIndex >= currentGroupIndex }
             .take(groupCount)
-        val cards = mutableListOf<StudyCard>()
-        for (g in groups) {
+        return groups.map { g ->
             val entries = wordEntryDao.getByGroup(g.id)
-            // 主词在前，派生词在后
-            val ordered = entries.sortedBy { !it.isMainWord }
-            ordered.forEach { e ->
-                cards.add(
-                    StudyCard(
-                        word = e.word,
-                        phonetic = e.phonetic,
-                        definition = e.definition,
-                        isMainWord = e.isMainWord,
-                        groupId = g.id,
-                        wordId = e.id
-                    )
-                )
-            }
+                .sortedBy { !it.isMainWord }  // 主词在前，派生词在后
+            StudyGroup(
+                groupId = g.id,
+                groupIndex = g.groupIndex,
+                entries = entries
+            )
         }
-        return cards
     }
 
     /**

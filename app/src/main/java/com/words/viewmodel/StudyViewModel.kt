@@ -3,38 +3,38 @@ package com.words.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.words.data.local.entity.StudySettingsEntity
-import com.words.data.repository.StudyCard
+import com.words.data.repository.SavedWordRepository
+import com.words.data.repository.StudyGroup
 import com.words.data.repository.StudyRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * 学习会话状态。
+ * 学习会话状态（组级导航）。
  *
- * @param cards 本次会话的单词卡片（主词+派生词）
- * @param currentIndex 当前卡片索引
- * @param knownCount 认识计数
- * @param unknownCount 不认识计数
+ * @param groups 本次会话的单词组列表
+ * @param currentGroupIndex 当前组索引
  * @param isLoading 加载中
  * @param noBook 没有词书（引导去设置导入）
  * @param isFinished 会话完成
- * @param groupsStudied 本次学习的组数（用于记录）
+ * @param bookName 当前词书名
+ * @param favoriteWordIds 已收藏的单词 ID 集合
  */
 data class StudyUiState(
-    val cards: List<StudyCard> = emptyList(),
-    val currentIndex: Int = 0,
-    val knownCount: Int = 0,
-    val unknownCount: Int = 0,
+    val groups: List<StudyGroup> = emptyList(),
+    val currentGroupIndex: Int = 0,
     val isLoading: Boolean = true,
     val noBook: Boolean = false,
     val isFinished: Boolean = false,
-    val groupsStudied: Int = 0,
-    val bookName: String = ""
+    val bookName: String = "",
+    val favoriteWordIds: Set<Long> = emptySet()
 )
 
 class StudyViewModel(
     private val repository: StudyRepository,
+    private val savedWordRepository: SavedWordRepository,
     private val getSettings: suspend () -> StudySettingsEntity
 ) : ViewModel() {
 
@@ -57,49 +57,64 @@ class StudyViewModel(
             val progress = repository.getProgress(book.id)
             val startIndex = progress?.currentGroupIndex ?: 0
             val groupCount = settings.groupsPerSession
-            val cards = repository.buildSession(book.id, startIndex, groupCount)
-            // 统计实际加载的组数（按主词数量）
-            val groupsStudied = cards.count { it.isMainWord }
+            val groups = repository.buildSession(book.id, startIndex, groupCount)
+            // 加载已收藏的单词 ID
+            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
             _state.value = _state.value.copy(
-                cards = cards,
-                currentIndex = 0,
+                groups = groups,
+                currentGroupIndex = 0,
                 isLoading = false,
                 noBook = false,
-                groupsStudied = groupsStudied,
-                bookName = book.name
+                bookName = book.name,
+                favoriteWordIds = favorites
             )
         }
     }
 
-    val currentCard: StudyCard? get() = _state.value.cards.getOrNull(_state.value.currentIndex)
+    /** 是否为第一组 */
+    val isFirstGroup: Boolean get() = _state.value.currentGroupIndex == 0
 
-    fun answerKnown() = advance(known = true)
-
-    fun answerUnknown() = advance(known = false)
-
-    private fun advance(known: Boolean) {
+    /** 是否为最后一组 */
+    val isLastGroup: Boolean get() {
         val s = _state.value
-        if (s.currentIndex >= s.cards.size - 1) {
-            // 最后一题：完成会话
-            _state.value = s.copy(
-                currentIndex = s.currentIndex + 1,
-                knownCount = s.knownCount + if (known) 1 else 0,
-                unknownCount = s.unknownCount + if (known) 0 else 1
-            )
-            finish()
-        } else {
-            _state.value = s.copy(
-                currentIndex = s.currentIndex + 1,
-                knownCount = s.knownCount + if (known) 1 else 0,
-                unknownCount = s.unknownCount + if (known) 0 else 1
-            )
+        return s.currentGroupIndex >= s.groups.size - 1
+    }
+
+    /** 上一组 */
+    fun prevGroup() {
+        val s = _state.value
+        if (s.currentGroupIndex > 0) {
+            _state.value = s.copy(currentGroupIndex = s.currentGroupIndex - 1)
         }
     }
 
-    /**
-     * 完成会话：保存进度 + 学习记录。
-     */
-    private fun finish() {
+    /** 下一组 / 最后一组时重新开始 */
+    fun nextGroup() {
+        val s = _state.value
+        if (isLastGroup) {
+            // 重新开始：回到第一组
+            _state.value = s.copy(currentGroupIndex = 0)
+        } else {
+            _state.value = s.copy(currentGroupIndex = s.currentGroupIndex + 1)
+        }
+    }
+
+    /** 切换收藏状态 */
+    fun toggleFavorite(wordId: Long, word: String, phonetic: String, definition: String) {
+        viewModelScope.launch {
+            val s = _state.value
+            if (wordId in s.favoriteWordIds) {
+                savedWordRepository.remove(wordId)
+                _state.value = s.copy(favoriteWordIds = s.favoriteWordIds - wordId)
+            } else {
+                savedWordRepository.add(word, phonetic, definition, wordId, bookId = null)
+                _state.value = s.copy(favoriteWordIds = s.favoriteWordIds + wordId)
+            }
+        }
+    }
+
+    /** 结束学习：保存进度 */
+    fun finish() {
         viewModelScope.launch {
             val s = _state.value
             val book = repository.getActiveBook()
@@ -108,12 +123,13 @@ class StudyViewModel(
                 val progress = repository.getProgress(book.id)
                 val startIndex = progress?.currentGroupIndex ?: 0
                 val totalGroups = book.totalGroups
+                val totalWords = s.groups.sumOf { it.entries.size }
                 repository.finishSession(
                     bookId = book.id,
-                    groupsStudied = s.groupsStudied,
-                    wordsStudied = s.cards.size,
+                    groupsStudied = s.groups.size,
+                    wordsStudied = totalWords,
                     mode = settings.studyMode,
-                    lastGroupIndex = startIndex + s.groupsStudied - 1,
+                    lastGroupIndex = startIndex + s.groups.size - 1,
                     totalGroups = totalGroups
                 )
             }

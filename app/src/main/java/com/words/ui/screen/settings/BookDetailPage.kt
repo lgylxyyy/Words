@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +63,7 @@ import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.words.ui.tts.rememberWordTts
 
 /**
  * 词书详情页：
@@ -88,6 +90,7 @@ fun BookDetailPage(
     var showDeleteProgress by remember { mutableStateOf(false) }
     var showDeleteBook by remember { mutableStateOf(false) }
     val renameState = remember { TextFieldState() }
+    val speak = rememberWordTts()
 
     // 预热弹窗测量：ListPopupLayout 的 parentBounds/尺寸首次打开才测量（晚一帧），
     // 动画已启动导致首次弹出闪烁。这里把弹窗渲染到屏外完成一次测量（不可见），
@@ -189,7 +192,8 @@ fun BookDetailPage(
                         WordGroupCard(
                             group = group,
                             isFavorite = { wordId -> wordId in state.favoriteWordIds },
-                            onToggleFavorite = { viewModel.toggleFavorite(it) }
+                            onToggleFavorite = { viewModel.toggleFavorite(it) },
+                            onSpeak = speak
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
@@ -356,7 +360,8 @@ private fun DialogButton(
 private fun WordGroupCard(
     group: GroupWithEntries,
     isFavorite: (Long) -> Boolean,
-    onToggleFavorite: (WordEntryEntity) -> Unit
+    onToggleFavorite: (WordEntryEntity) -> Unit,
+    onSpeak: (String) -> Unit = {}
 ) {
     Card(
         cornerRadius = androidx.compose.ui.unit.Dp(16f),
@@ -384,7 +389,8 @@ private fun WordGroupCard(
                                 text = entry.word,
                                 style = MiuixTheme.textStyles.body1,
                                 fontWeight = if (entry.isMainWord) FontWeight.Bold else FontWeight.Normal,
-                                color = MiuixTheme.colorScheme.onSurface
+                                color = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.clickable { onSpeak(entry.word) }
                             )
                             if (!entry.isMainWord) {
                                 Spacer(modifier = Modifier.width(6.dp))

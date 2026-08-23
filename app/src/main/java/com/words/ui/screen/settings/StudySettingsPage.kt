@@ -41,8 +41,8 @@ fun StudySettingsPage(
                 summary = "当前：${current?.groupsPerSession ?: 20} 组/次",
                 value = (current?.groupsPerSession ?: 20).toFloat(),
                 onValueChange = { viewModel.setGroupsPerSession(it.toInt()) },
-                valueRange = 5f..30f,
-                steps = 5, // 5/10/15/20/25/30
+                valueRange = 1f..50f,
+                steps = 0, // 每1组一个刻度
                 valueText = "${current?.groupsPerSession ?: 20} 组"
             )
         }

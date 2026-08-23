@@ -1,5 +1,6 @@
 package com.words.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +39,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.words.ui.tts.rememberWordTts
 
 /**
  * 生词本页面（v4.2 6.9）：背诵按钮 + 单词卡片列表。
@@ -49,6 +51,7 @@ fun SavedWordsScreen(
 ) {
     val words by viewModel.words.collectAsState()
     val scrollBehavior = MiuixScrollBehavior(state = rememberTopAppBarState())
+    val speak = rememberWordTts()
 
     Scaffold(
         topBar = {
@@ -115,7 +118,8 @@ fun SavedWordsScreen(
                     items(words, key = { it.id }) { word ->
                         SavedWordCard(
                             word = word,
-                            onDelete = { viewModel.remove(word.id) }
+                            onDelete = { viewModel.remove(word.id) },
+                            onSpeak = speak
                         )
                     }
                 }
@@ -127,7 +131,8 @@ fun SavedWordsScreen(
 @Composable
 private fun SavedWordCard(
     word: SavedWordEntity,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onSpeak: (String) -> Unit = {}
 ) {
     Card(
         cornerRadius = androidx.compose.ui.unit.Dp(16f),
@@ -141,7 +146,8 @@ private fun SavedWordCard(
                 Text(
                     text = word.word,
                     style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.clickable { onSpeak(word.word) }
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

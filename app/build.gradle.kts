@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // 版本管理规则：每次代码改动后必须更新 versionName（major.minor.patch）
-        versionCode = 13
-        versionName = "1.7.1"
+        versionCode = 14
+        versionName = "1.8.0"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -116,4 +116,7 @@ dependencies {
 
     // ===== 其他 =====
     implementation("androidx.core:core-ktx:1.13.1")
+
+    // ===== ExoPlayer（发音音频播放）=====
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
 }

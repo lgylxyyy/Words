@@ -78,6 +78,7 @@ object AppViewModelProvider {
         initializer {
             StudyViewModel(
                 container.studyRepository,
+                container.savedWordRepository,
                 getSettings = { container.studySettingsRepository.getSettings() }
             )
         }

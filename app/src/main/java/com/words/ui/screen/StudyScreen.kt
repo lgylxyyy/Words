@@ -1,15 +1,21 @@
 package com.words.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,18 +23,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.words.di.AppViewModelProvider
+import com.words.data.local.entity.WordEntryEntity
+import com.words.data.repository.StudyGroup
+import com.words.ui.tts.rememberWordTts
 import com.words.viewmodel.StudyUiState
 import com.words.viewmodel.StudyViewModel
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -38,15 +48,12 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
- * 学习页（Phase 2 阅读模式）：
- * - 顶部大标题 + 关闭按钮
- * - 进度指示（当前 / 总数）
- * - 单词卡片（单词 / 音标 / 释义）
- * - 「认识」「不认识」两个大按钮
+ * 学习页（按组展示 + 点击发音 + 收藏 + 上一词/下一词导航）。
  */
 @Composable
 fun StudyScreen(
@@ -59,7 +66,7 @@ fun StudyScreen(
         state.isLoading -> LoadingScreen(onClose)
         state.noBook -> NoBookScreen(onClose)
         state.isFinished -> FinishedScreen(state, onClose)
-        else -> StudyQuizScreen(state, viewModel, onClose)
+        else -> StudyGroupScreen(state, viewModel, onClose)
     }
 }
 
@@ -67,7 +74,7 @@ fun StudyScreen(
 private fun StudyScaffold(
     onClose: () -> Unit,
     title: String,
-    content: @Composable (androidx.compose.foundation.layout.ColumnScope) -> Unit
+    content: @Composable (ColumnScope) -> Unit
 ) {
     val scrollBehavior = MiuixScrollBehavior(state = rememberTopAppBarState())
     Scaffold(
@@ -100,9 +107,14 @@ private fun StudyScaffold(
 @Composable
 private fun LoadingScreen(onClose: () -> Unit) {
     StudyScaffold(onClose, "学习") {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("正在加载…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        }
+        Spacer(modifier = Modifier.height(64.dp))
+        Text(
+            text = "正在加载…",
+            style = MiuixTheme.textStyles.body1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -129,113 +141,215 @@ private fun NoBookScreen(onClose: () -> Unit) {
 }
 
 @Composable
-private fun StudyQuizScreen(
+private fun StudyGroupScreen(
     state: StudyUiState,
     viewModel: StudyViewModel,
     onClose: () -> Unit
 ) {
-    val card = state.cards.getOrNull(state.currentIndex)
-    StudyScaffold(onClose, "学习") {
-        if (card != null) {
-            // 进度指示
-            Text(
-                text = "${state.currentIndex + 1} / ${state.cards.size}",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+    val speak = rememberWordTts()
+    val group = state.groups.getOrNull(state.currentGroupIndex)
+    val totalGroups = state.groups.size
+    val isFirst = viewModel.isFirstGroup
+    val isLast = viewModel.isLastGroup
 
-            // 单词卡片
-            Card(
-                cornerRadius = androidx.compose.ui.unit.Dp(20f),
-                insideMargin = PaddingValues(horizontal = 24.dp, vertical = 40.dp),
-                modifier = Modifier.fillMaxWidth()
+    // 不用 Scaffold（会 fillMaxSize 把按钮挤出去），手动布局
+    Column(modifier = Modifier.fillMaxSize()) {
+        // 顶部标题栏
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(MiuixIcons.Close, contentDescription = "关闭")
+            }
+            Text(
+                text = "学习",
+                style = MiuixTheme.textStyles.title1,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+
+        // 中间可滚动内容（weight(1f) 占满剩余空间）
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+        ) {
+            if (group != null) {
+                // 进度指示
+                Text(
+                    text = "第 ${state.currentGroupIndex + 1} 组 / 共 $totalGroups 组",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 单词组卡片
+                StudyGroupCard(
+                    group = group,
+                    onSpeak = speak,
+                    favoriteWordIds = state.favoriteWordIds,
+                    onToggleFavorite = { entry ->
+                        viewModel.toggleFavorite(entry.id, entry.word, entry.phonetic, entry.definition)
+                    }
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+
+        // 底部固定按钮区域
+        if (group != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!card.isMainWord) {
-                        Text(
-                            text = "派生词",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.primary
+                // 上一组：第一组时不显示
+                if (!isFirst) {
+                    Button(
+                        onClick = { viewModel.prevGroup() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        cornerRadius = androidx.compose.ui.unit.Dp(16f),
+                        colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
+                            color = MiuixTheme.colorScheme.surfaceVariant,
+                            contentColor = MiuixTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    Text(
-                        text = card.word,
-                        style = MiuixTheme.textStyles.title1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    if (card.phonetic.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                    ) {
                         Text(
-                            text = card.phonetic,
+                            text = "上一词",
                             style = MiuixTheme.textStyles.body1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            color = MiuixTheme.colorScheme.onSurface
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                // 下一组 / 重新开始
+                Button(
+                    onClick = { viewModel.nextGroup() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    cornerRadius = androidx.compose.ui.unit.Dp(16f),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
+                        color = MiuixTheme.colorScheme.primary,
+                        contentColor = MiuixTheme.colorScheme.onPrimary
+                    )
+                ) {
                     Text(
-                        text = card.definition,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
+                        text = if (isLast) "重新开始" else "下一词",
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onPrimary
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // 认识 / 不认识
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                StudyActionButton(
-                    label = "不认识",
-                    color = MiuixTheme.colorScheme.surfaceVariant,
-                    contentColor = MiuixTheme.colorScheme.onSurface,
-                    onClick = { viewModel.answerUnknown() },
-                    modifier = Modifier.weight(1f)
-                )
-                StudyActionButton(
-                    label = "认识",
-                    color = MiuixTheme.colorScheme.primary,
-                    contentColor = MiuixTheme.colorScheme.onPrimary,
-                    onClick = { viewModel.answerKnown() },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
 
+/**
+ * 学习模式单词组卡片：显示整组所有单词。
+ */
 @Composable
-private fun StudyActionButton(
-    label: String,
-    color: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun StudyGroupCard(
+    group: StudyGroup,
+    onSpeak: (String) -> Unit,
+    favoriteWordIds: Set<Long>,
+    onToggleFavorite: (com.words.data.local.entity.WordEntryEntity) -> Unit
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(56.dp),
+    Card(
         cornerRadius = androidx.compose.ui.unit.Dp(16f),
-        colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
-            color = color,
-            contentColor = contentColor
-        )
+        insideMargin = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
     ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.body1,
-            color = contentColor
-        )
+        Column {
+            group.entries.forEachIndexed { index, entry ->
+                if (index > 0) {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                    )
+                }
+                StudyWordItem(
+                    entry = entry,
+                    onSpeak = onSpeak,
+                    isFavorite = entry.id in favoriteWordIds,
+                    onToggleFavorite = { onToggleFavorite(entry) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 学习模式单词行：点击单词播放发音，音标+释义合并一行。
+ */
+@Composable
+private fun StudyWordItem(
+    entry: WordEntryEntity,
+    onSpeak: (String) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            // 单词行：单词（可点击发音）+ 派生标签
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = entry.word,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = if (entry.isMainWord) FontWeight.Bold else FontWeight.Normal,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.clickable { onSpeak(entry.word) }
+                )
+                if (!entry.isMainWord) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "派生",
+                        fontSize = 10.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+            }
+            // 音标 + 释义合并一行
+            val detailLine = listOf(entry.phonetic, entry.definition)
+                .filter { it.isNotBlank() }
+                .joinToString("  ")
+            if (detailLine.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = detailLine,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
+        }
+        // 收藏按钮
+        IconButton(onClick = onToggleFavorite) {
+            Icon(
+                imageVector = if (isFavorite) MiuixIcons.FavoritesFill else MiuixIcons.Favorites,
+                contentDescription = if (isFavorite) "取消收藏" else "收藏",
+                modifier = Modifier.size(20.dp),
+                tint = if (isFavorite) MiuixTheme.colorScheme.onSurface
+                else MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+        }
     }
 }
 
@@ -256,19 +370,29 @@ private fun FinishedScreen(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "认识 ${state.knownCount} · 不认识 ${state.unknownCount}",
+            text = "共 ${state.groups.size} 组 · ${state.groups.sumOf { it.entries.size }} 词",
             style = MiuixTheme.textStyles.body1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(40.dp))
-        StudyActionButton(
-            label = "完成",
-            color = MiuixTheme.colorScheme.primary,
-            contentColor = MiuixTheme.colorScheme.onPrimary,
+        Button(
             onClick = onClose,
-            modifier = Modifier.fillMaxWidth()
-        )
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            cornerRadius = androidx.compose.ui.unit.Dp(16f),
+            colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
+                color = MiuixTheme.colorScheme.primary,
+                contentColor = MiuixTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(
+                text = "完成",
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onPrimary
+            )
+        }
     }
 }
