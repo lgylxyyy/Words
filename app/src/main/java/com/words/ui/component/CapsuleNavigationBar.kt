@@ -111,24 +111,29 @@ fun CapsuleNavigationBar(
             val tabWidth = capsuleWidth / tabs.size
             val pillWidth = tabWidth - 6.dp
 
-            // 药丸中心目标位置
+            // 药丸中心目标位置（弹性过冲动画）
             val targetCenter = capsuleWidth * (selectedTab + 0.5f) / tabs.size
             val animatedCenter by animateDpAsState(
                 targetValue = targetCenter,
                 animationSpec = spring(
-                    dampingRatio = 0.85f,
+                    dampingRatio = 0.75f,
                     stiffness = Spring.StiffnessMediumLow
                 ),
                 label = "pill_center"
             )
-            // 计算起始位置；夹紧到胶囊边缘 3dp（撞墙效果）
-            val pillStart = (animatedCenter - pillWidth / 2)
-                .coerceIn(3.dp, capsuleWidth - pillWidth - 3.dp)
+
+            // 药丸左右边缘（含过冲）
+            val rawLeft = animatedCenter - pillWidth / 2
+            val rawRight = animatedCenter + pillWidth / 2
+            // 边缘夹紧：靠近胶囊边缘的一侧固定3dp，另一侧向运动方向压缩（撞墙）
+            val pillLeft = rawLeft.coerceAtLeast(3.dp)
+            val pillRight = rawRight.coerceAtMost(capsuleWidth - 3.dp)
+            val actualWidth = (pillRight - pillLeft).coerceAtLeast(0.dp)
 
             Box(
                 modifier = Modifier
-                    .offset(x = pillStart)
-                    .width(pillWidth)
+                    .offset(x = pillLeft)
+                    .width(actualWidth)
                     .fillMaxSize()
                     .padding(vertical = 3.dp)
                     .clip(RoundedCornerShape(percent = 50))
