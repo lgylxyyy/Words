@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.ConvertFile
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -181,7 +181,7 @@ private fun BookCard(
                     indication = null,
                     onClick = onSetCurrent
                 )
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -222,12 +222,23 @@ private fun BookCard(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
-            IconButton(onClick = onOpenDetail) {
+            // 与设置页 ArrowPreference 的三角一致：细箭头 10×16dp，右边缘距卡片 16dp
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenDetail
+                    )
+            ) {
                 Icon(
-                    MiuixIcons.ChevronForward,
+                    MiuixIcons.Basic.ArrowRight,
                     contentDescription = "详情",
-                    modifier = Modifier.size(20.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    modifier = Modifier
+                        .size(width = 10.dp, height = 16.dp)
+                        .align(Alignment.CenterEnd),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                 )
             }
         }

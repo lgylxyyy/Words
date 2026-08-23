@@ -71,12 +71,26 @@ class WordBookRepository(
 
     /**
      * 导入一本词书（事务性）：写入词书 + 组 + 全部条目。
+     *
+     * 解析器产出的组/条目 id 从 1 开始（每本书都一样），直接插入会与已有书的主键冲突。
+     * 这里按当前表最大 id 续接重映射，保证 id 全局唯一；同时重映射条目的 groupId。
      */
     suspend fun importBook(book: WordBookEntity, groups: List<WordGroupEntity>, entries: List<WordEntryEntity>) {
         db.withTransaction {
             wordBookDao.insert(book)
-            wordGroupDao.insertAll(groups)
-            wordEntryDao.insertAll(entries)
+            val nextGroupId = wordGroupDao.maxId() + 1
+            val nextEntryId = wordEntryDao.maxId() + 1
+            val groupIdMap = mutableMapOf<Long, Long>()
+            val newGroups = groups.mapIndexed { i, g ->
+                val newId = nextGroupId + i
+                groupIdMap[g.id] = newId
+                g.copy(id = newId, bookId = book.id)
+            }
+            val newEntries = entries.mapIndexed { i, e ->
+                e.copy(id = nextEntryId + i, groupId = groupIdMap[e.groupId] ?: 0L)
+            }
+            wordGroupDao.insertAll(newGroups)
+            wordEntryDao.insertAll(newEntries)
         }
     }
 

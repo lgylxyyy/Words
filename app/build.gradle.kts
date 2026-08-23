@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // 版本管理规则：每次代码改动后必须更新 versionName（major.minor.patch）
-        versionCode = 11
-        versionName = "1.4.2"
+        versionCode = 12
+        versionName = "1.7.0"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -109,6 +109,8 @@ dependencies {
 
     // ===== Activity / Lifecycle =====
     implementation("androidx.activity:activity-compose:1.9.0")
+    // MIUIX 传递依赖，显式声明以在代码中直接使用（MainActivity 挂 NavigationEventDispatcher）
+    implementation("androidx.navigationevent:navigationevent:1.1.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.0")
 

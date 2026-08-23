@@ -6,7 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,16 +45,21 @@ import com.words.ui.component.LargeTitleSubPage
 import com.words.viewmodel.BookDetailViewModel
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -93,57 +105,82 @@ fun BookDetailPage(
         title = state.bookName,
         onBack = onBack,
         actions = {
-            IconButton(onClick = { showMenu = true }) {
-                Icon(
-                    MiuixIcons.More,
-                    contentDescription = "更多",
-                    modifier = Modifier.size(22.dp),
-                    tint = MiuixTheme.colorScheme.onSurface
-                )
-            }
-        }
-    ) {
-        Spacer(modifier = Modifier.height(4.dp))
+            // 三个点按钮 + 下拉菜单。菜单放在同一 Box 内，使 parentBounds=按钮本身，
+            // 动画从顶部展开（右上角弹出），位置对齐按钮右上角。
+            Box {
+                IconButton(onClick = { showMenu = !showMenu }) {
+                    Icon(
+                        MiuixIcons.More,
+                        contentDescription = "更多",
+                        modifier = Modifier.size(22.dp),
+                        tint = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+                OverlayListPopup(
+                    show = showMenu,
+                    enableWindowDim = false,
+                    onDismissRequest = { showMenu = false },
+                    renderInRootScaffold = true,
+                    popupPositionProvider = remember {
+                        object : PopupPositionProvider {
+                            override fun calculatePosition(
+                                anchorBounds: IntRect,
+                                windowBounds: IntRect,
+                                layoutDirection: LayoutDirection,
+                                popupContentSize: IntSize,
+                                popupMargin: IntRect,
+                                alignment: PopupPositionProvider.Align,
+                            ): IntOffset {
+                                // 菜单右上角对齐三个点按钮右上角（"在三个点上"）
+                                return IntOffset(
+                                    x = anchorBounds.right - popupContentSize.width - popupMargin.right,
+                                    y = anchorBounds.top + popupMargin.top
+                                )
+                            }
 
-        if (state.isLoading) {
-            Text(
-                text = "正在加载…",
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-        } else {
-            state.groups.forEach { group ->
-                WordGroupCard(
-                    group = group,
-                    isFavorite = { wordId -> wordId in state.favoriteWordIds },
-                    onToggleFavorite = { viewModel.toggleFavorite(it) }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+                            override fun getMargins(): PaddingValues = PaddingValues(8.dp)
+                        }
+                    }
+                ) {
+                    BookMenuItems(
+                        onRename = { showMenu = false; showRename = true },
+                        onSetCurrent = { showMenu = false; viewModel.setCurrent() },
+                        onExport = {
+                            showMenu = false
+                            exportLauncher.launch("${state.bookName}.xlsx")
+                        },
+                        onDeleteProgress = { showMenu = false; showDeleteProgress = true },
+                        onDeleteBook = { showMenu = false; showDeleteBook = true }
+                    )
+                }
             }
+        },
+        // 长列表懒加载：1287 组不一次性渲染，滚动时才组合（LazyColumn + 稳定 key）
+        lazyContent = {
+            item { Spacer(modifier = Modifier.height(4.dp)) }
+            if (state.isLoading) {
+                item {
+                    Text(
+                        text = "正在加载…",
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+            } else {
+                items(state.groups, key = { it.group.groupId }) { group ->
+                    Column {
+                        WordGroupCard(
+                            group = group,
+                            isFavorite = { wordId -> wordId in state.favoriteWordIds },
+                            onToggleFavorite = { viewModel.toggleFavorite(it) }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
+            }
+            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-
-    // === 三个点菜单（底部弹层） ===
-    OverlayBottomSheet(
-        show = showMenu,
-        title = state.bookName,
-        onDismissRequest = { showMenu = false }
-    ) {
-        Column {
-            MenuRow("重命名") { showMenu = false; showRename = true }
-            MenuRow("设为当前") { viewModel.setCurrent(); showMenu = false }
-            MenuRow("导出") {
-                showMenu = false
-                exportLauncher.launch("${state.bookName}.xlsx")
-            }
-            MenuRow("删除进度") { showMenu = false; showDeleteProgress = true }
-            MenuRow("删除词书", color = MiuixTheme.colorScheme.error) {
-                showMenu = false
-                showDeleteBook = true
-            }
-        }
-    }
+    )
 
     // === 重命名对话框（≤10 字符） ===
     OverlayDialog(
@@ -162,6 +199,7 @@ fun BookDetailPage(
                 DialogButton(
                     "取消",
                     color = MiuixTheme.colorScheme.secondaryVariant,
+                    contentColor = MiuixTheme.colorScheme.onSurface,
                     onClick = { showRename = false },
                     modifier = Modifier.weight(1f)
                 )
@@ -190,6 +228,7 @@ fun BookDetailPage(
             DialogButton(
                 "取消",
                 color = MiuixTheme.colorScheme.secondaryVariant,
+                contentColor = MiuixTheme.colorScheme.onSurface,
                 onClick = { showDeleteProgress = false },
                 modifier = Modifier.weight(1f)
             )
@@ -217,6 +256,7 @@ fun BookDetailPage(
             DialogButton(
                 "取消",
                 color = MiuixTheme.colorScheme.secondaryVariant,
+                contentColor = MiuixTheme.colorScheme.onSurface,
                 onClick = { showDeleteBook = false },
                 modifier = Modifier.weight(1f)
             )
@@ -234,24 +274,38 @@ fun BookDetailPage(
     }
 }
 
+/**
+ * 三个点下拉菜单内容（MIUIX 原生 DropdownImpl 样式）。
+ */
 @Composable
-private fun MenuRow(text: String, color: Color = MiuixTheme.colorScheme.onSurface, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
+private fun BookMenuItems(
+    onRename: () -> Unit,
+    onSetCurrent: () -> Unit,
+    onExport: () -> Unit,
+    onDeleteProgress: () -> Unit,
+    onDeleteBook: () -> Unit,
+) {
+    val menuColors = top.yukonga.miuix.kmp.basic.DropdownDefaults.dropdownColors()
+    val menuItems = listOf(
+        DropdownItem(text = "重命名", onClick = onRename),
+        DropdownItem(text = "设为当前", onClick = onSetCurrent),
+        DropdownItem(text = "导出", onClick = onExport),
+        DropdownItem(text = "删除进度", onClick = onDeleteProgress),
+        DropdownItem(text = "删除词书", onClick = onDeleteBook),
+    )
+    ListPopupColumn {
+        menuItems.forEachIndexed { index, item ->
+            DropdownImpl(
+                item = item,
+                optionSize = menuItems.size,
+                isSelected = false,
+                index = index,
+                dropdownColors = menuColors,
+                isFirst = index == 0,
+                isLast = index == menuItems.lastIndex,
+                onSelectedIndexChange = { item.onClick?.invoke() }
             )
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.body1,
-            color = color
-        )
+        }
     }
 }
 
@@ -260,7 +314,8 @@ private fun DialogButton(
     label: String,
     color: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentColor: Color = MiuixTheme.colorScheme.onPrimary
 ) {
     Button(
         onClick = onClick,
@@ -268,10 +323,10 @@ private fun DialogButton(
         cornerRadius = androidx.compose.ui.unit.Dp(14f),
         colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
             color = color,
-            contentColor = MiuixTheme.colorScheme.onPrimary
+            contentColor = contentColor
         )
     ) {
-        Text(text = label, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary)
+        Text(text = label, style = MiuixTheme.textStyles.body1, color = contentColor)
     }
 }
 
@@ -318,20 +373,20 @@ private fun WordGroupCard(
                                 )
                             }
                         }
-                        if (entry.phonetic.isNotBlank()) {
+                        // 音标 + 释义合并为一行，超长省略
+                        val detailLine = listOf(entry.phonetic, entry.definition)
+                            .filter { it.isNotBlank() }
+                            .joinToString("  ")
+                        if (detailLine.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = entry.phonetic,
+                                text = detailLine,
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = entry.definition,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurface
-                        )
                     }
                     IconButton(onClick = { onToggleFavorite(entry) }) {
                         Icon(
@@ -339,7 +394,8 @@ private fun WordGroupCard(
                             contentDescription = if (isFavorite(entry.id)) "取消收藏" else "收藏",
                             modifier = Modifier.size(20.dp),
                             tint = if (isFavorite(entry.id)) {
-                                MiuixTheme.colorScheme.primary
+                                // 收藏态用纯黑/纯白，与全应用图标配色一致（亮色=黑、暗色=白）
+                                MiuixTheme.colorScheme.onSurface
                             } else {
                                 MiuixTheme.colorScheme.onSurfaceVariantSummary
                             }

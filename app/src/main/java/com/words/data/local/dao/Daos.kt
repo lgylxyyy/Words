@@ -40,6 +40,9 @@ interface WordGroupDao {
     @Insert
     suspend fun insertAll(groups: List<WordGroupEntity>)
 
+    @Query("SELECT IFNULL(MAX(id), 0) FROM word_groups")
+    suspend fun maxId(): Long
+
     @Query("SELECT * FROM word_groups WHERE bookId = :bookId ORDER BY groupIndex ASC")
     fun observeByBook(bookId: Long): Flow<List<WordGroupEntity>>
 
@@ -58,6 +61,9 @@ interface WordGroupDao {
 interface WordEntryDao {
     @Insert
     suspend fun insertAll(entries: List<WordEntryEntity>)
+
+    @Query("SELECT IFNULL(MAX(id), 0) FROM word_entries")
+    suspend fun maxId(): Long
 
     @Query("SELECT * FROM word_entries WHERE groupId = :groupId ORDER BY id ASC")
     suspend fun getByGroup(groupId: Long): List<WordEntryEntity>
