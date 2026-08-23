@@ -17,11 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
@@ -50,6 +55,9 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.basic.TextField
+import androidx.compose.foundation.text.input.TextFieldState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -148,9 +156,17 @@ private fun StudyGroupScreen(
 ) {
     val speak = rememberWordTts()
     val group = state.groups.getOrNull(state.currentGroupIndex)
-    val totalGroups = state.groups.size
     val isFirst = viewModel.isFirstGroup
     val isLast = viewModel.isLastGroup
+
+    // 起止组显示范围（1-based）
+    val displayStart = state.startGroup + 1
+    val displayEnd = state.startGroup + state.groups.size
+
+    // 范围编辑对话框
+    var showRangeDialog by remember { mutableStateOf(false) }
+    var rangeStartValue by remember { mutableStateOf("") }
+    var rangeEndValue by remember { mutableStateOf("") }
 
     // 不用 Scaffold（会 fillMaxSize 把按钮挤出去），手动布局
     Column(modifier = Modifier.fillMaxSize()) {
@@ -173,7 +189,7 @@ private fun StudyGroupScreen(
             )
         }
 
-        // 中间可滚动内容（weight(1f) 占满剩余空间）
+        // 中间可滚动内容
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -181,15 +197,22 @@ private fun StudyGroupScreen(
                 .padding(horizontal = 16.dp)
         ) {
             if (group != null) {
-                // 进度指示
+                Spacer(modifier = Modifier.height(8.dp))
+                // 进度指示（可点击弹出范围编辑）
                 Text(
-                    text = "第 ${state.currentGroupIndex + 1} 组 / 共 $totalGroups 组",
-                    style = MiuixTheme.textStyles.footnote1,
+                    text = "${displayStart}组~${displayEnd}组",
+                    style = MiuixTheme.textStyles.body1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            rangeStartValue = displayStart.toString()
+                        rangeEndValue = displayEnd.toString()
+                            showRangeDialog = true
+                        },
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // 单词组卡片
                 StudyGroupCard(
@@ -204,16 +227,15 @@ private fun StudyGroupScreen(
             }
         }
 
-        // 底部固定按钮区域
+        // 底部固定按钮区域（留出底部导航栏空间）
         if (group != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(bottom = 72.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 上一组：第一组时不显示
                 if (!isFirst) {
                     Button(
                         onClick = { viewModel.prevGroup() },
@@ -234,7 +256,6 @@ private fun StudyGroupScreen(
                     }
                 }
 
-                // 下一组 / 重新开始
                 Button(
                     onClick = { viewModel.nextGroup() },
                     modifier = Modifier
@@ -251,6 +272,90 @@ private fun StudyGroupScreen(
                         style = MiuixTheme.textStyles.body1,
                         color = MiuixTheme.colorScheme.onPrimary
                     )
+                }
+            }
+        }
+    }
+
+    // 范围编辑对话框
+    OverlayDialog(
+        show = showRangeDialog,
+        title = "学习范围",
+        onDismissRequest = { showRangeDialog = false }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "共 ${state.totalGroupsInBook} 组，输入起始和终止组数",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "起始组",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = rangeStartValue,
+                onValueChange = { rangeStartValue = it.filter { c -> c.isDigit() } },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                textStyle = MiuixTheme.textStyles.body1.copy(color = MiuixTheme.colorScheme.onSurface)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "终止组",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = rangeEndValue,
+                onValueChange = { rangeEndValue = it.filter { c -> c.isDigit() } },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                textStyle = MiuixTheme.textStyles.body1.copy(color = MiuixTheme.colorScheme.onSurface)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row {
+                Button(
+                    onClick = { showRangeDialog = false },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    cornerRadius = androidx.compose.ui.unit.Dp(14f),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
+                        color = MiuixTheme.colorScheme.surfaceVariant,
+                        contentColor = MiuixTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Text(text = "取消", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Button(
+                    onClick = {
+                        val s = rangeStartValue.toIntOrNull() ?: displayStart
+                        val e = rangeEndValue.toIntOrNull() ?: displayEnd
+                        viewModel.reloadRange(s, e)
+                        showRangeDialog = false
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    cornerRadius = androidx.compose.ui.unit.Dp(14f),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(
+                        color = MiuixTheme.colorScheme.primary,
+                        contentColor = MiuixTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(text = "确定", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary)
                 }
             }
         }

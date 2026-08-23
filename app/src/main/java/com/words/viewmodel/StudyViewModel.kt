@@ -13,14 +13,6 @@ import kotlinx.coroutines.launch
 
 /**
  * 学习会话状态（组级导航）。
- *
- * @param groups 本次会话的单词组列表
- * @param currentGroupIndex 当前组索引
- * @param isLoading 加载中
- * @param noBook 没有词书（引导去设置导入）
- * @param isFinished 会话完成
- * @param bookName 当前词书名
- * @param favoriteWordIds 已收藏的单词 ID 集合
  */
 data class StudyUiState(
     val groups: List<StudyGroup> = emptyList(),
@@ -29,7 +21,9 @@ data class StudyUiState(
     val noBook: Boolean = false,
     val isFinished: Boolean = false,
     val bookName: String = "",
-    val favoriteWordIds: Set<Long> = emptySet()
+    val favoriteWordIds: Set<Long> = emptySet(),
+    val startGroup: Int = 0,       // 当前会话起始组（从0开始）
+    val totalGroupsInBook: Int = 0 // 词书总组数
 )
 
 class StudyViewModel(
@@ -57,30 +51,55 @@ class StudyViewModel(
             val progress = repository.getProgress(book.id)
             val startIndex = progress?.currentGroupIndex ?: 0
             val groupCount = settings.groupsPerSession
-            val groups = repository.buildSession(book.id, startIndex, groupCount)
-            // 加载已收藏的单词 ID
-            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
-            _state.value = _state.value.copy(
-                groups = groups,
-                currentGroupIndex = 0,
-                isLoading = false,
-                noBook = false,
-                bookName = book.name,
-                favoriteWordIds = favorites
-            )
+            loadGroups(book.id, startIndex, groupCount, book.name, book.totalGroups)
         }
     }
 
-    /** 是否为第一组 */
+    /** 加载指定范围的组 */
+    private suspend fun loadGroups(
+        bookId: Long,
+        startIndex: Int,
+        groupCount: Int,
+        bookName: String,
+        totalGroupsInBook: Int
+    ) {
+        val groups = repository.buildSession(bookId, startIndex, groupCount)
+        val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
+        _state.value = _state.value.copy(
+            groups = groups,
+            currentGroupIndex = 0,
+            isLoading = false,
+            noBook = false,
+            bookName = bookName,
+            favoriteWordIds = favorites,
+            startGroup = startIndex,
+            totalGroupsInBook = totalGroupsInBook
+        )
+    }
+
+    /**
+     * 重新加载指定起止范围的组（对话框确认后调用）。
+     * start/end 为1-based用户输入。
+     */
+    fun reloadRange(start: Int, end: Int) {
+        viewModelScope.launch {
+            val book = repository.getActiveBook() ?: return@launch
+            val safeStart = (start - 1).coerceIn(0, book.totalGroups - 1)
+            val safeEnd = end.coerceIn(start, book.totalGroups)
+            val count = safeEnd - safeStart
+            if (count <= 0) return@launch
+            _state.value = _state.value.copy(isLoading = true)
+            loadGroups(book.id, safeStart, count, book.name, book.totalGroups)
+        }
+    }
+
     val isFirstGroup: Boolean get() = _state.value.currentGroupIndex == 0
 
-    /** 是否为最后一组 */
     val isLastGroup: Boolean get() {
         val s = _state.value
         return s.currentGroupIndex >= s.groups.size - 1
     }
 
-    /** 上一组 */
     fun prevGroup() {
         val s = _state.value
         if (s.currentGroupIndex > 0) {
@@ -88,18 +107,15 @@ class StudyViewModel(
         }
     }
 
-    /** 下一组 / 最后一组时重新开始 */
     fun nextGroup() {
         val s = _state.value
         if (isLastGroup) {
-            // 重新开始：回到第一组
             _state.value = s.copy(currentGroupIndex = 0)
         } else {
             _state.value = s.copy(currentGroupIndex = s.currentGroupIndex + 1)
         }
     }
 
-    /** 切换收藏状态 */
     fun toggleFavorite(wordId: Long, word: String, phonetic: String, definition: String) {
         viewModelScope.launch {
             val s = _state.value
@@ -113,15 +129,12 @@ class StudyViewModel(
         }
     }
 
-    /** 结束学习：保存进度 */
     fun finish() {
         viewModelScope.launch {
             val s = _state.value
             val book = repository.getActiveBook()
             if (book != null) {
                 val settings = getSettings()
-                val progress = repository.getProgress(book.id)
-                val startIndex = progress?.currentGroupIndex ?: 0
                 val totalGroups = book.totalGroups
                 val totalWords = s.groups.sumOf { it.entries.size }
                 repository.finishSession(
@@ -129,7 +142,7 @@ class StudyViewModel(
                     groupsStudied = s.groups.size,
                     wordsStudied = totalWords,
                     mode = settings.studyMode,
-                    lastGroupIndex = startIndex + s.groups.size - 1,
+                    lastGroupIndex = s.startGroup + s.groups.size - 1,
                     totalGroups = totalGroups
                 )
             }
