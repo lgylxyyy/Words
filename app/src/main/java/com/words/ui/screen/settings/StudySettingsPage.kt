@@ -1,5 +1,6 @@
 package com.words.ui.screen.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -11,18 +12,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.words.di.AppViewModelProvider
 import com.words.viewmodel.StudySettingsViewModel
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * 学习设置二级页面：
- * - 每次学习组数（Slider 5/10/15/20/25/30）
- * - 默认学习模式（Radio：阅读/选义/拼写）
- * - 发音口音（Radio：美式/英式）
- * - 自动发音（Switch）
- */
 @Composable
 fun StudySettingsPage(
     onBack: () -> Unit,
@@ -30,47 +25,51 @@ fun StudySettingsPage(
 ) {
     val settings by viewModel.settings.collectAsState()
     val current = settings
+    val isByGroup = (current?.studyUnit ?: "group") == "group"
 
     SettingsSubPage(title = "学习设置", onBack = onBack) {
         Spacer(modifier = Modifier.height(4.dp))
 
-        // 每次学习组数
+        // ── 学习单位 ──
+        SmallTitle(text = "学习单位", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
+        Card {
+            RadioButtonPreference(
+                title = "按组",
+                summary = "每次学习一组单词（主词+派生词）",
+                selected = isByGroup,
+                onClick = { viewModel.setStudyUnit("group") }
+            )
+            RadioButtonPreference(
+                title = "按词",
+                summary = "每次学习指定数量的单词",
+                selected = !isByGroup,
+                onClick = { viewModel.setStudyUnit("word") }
+            )
+        }
+
+        // ── 学习数量 ──
+        SmallTitle(text = "学习设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
         Card {
             SliderPreference(
-                title = "每次学习组数",
-                summary = "当前：${current?.groupsPerSession ?: 20} 组/次",
+                title = if (isByGroup) "每次学习组数" else "每次学习单词量",
                 value = (current?.groupsPerSession ?: 20).toFloat(),
                 onValueChange = { viewModel.setGroupsPerSession(it.toInt()) },
                 valueRange = 1f..50f,
-                steps = 0, // 每1组一个刻度
-                valueText = "${current?.groupsPerSession ?: 20} 组"
+                steps = 49,
+                valueText = "当前：${current?.groupsPerSession ?: 20} ${if (isByGroup) "组/次" else "词/次"}"
+            )
+            SliderPreference(
+                title = if (isByGroup) "每次复习组数" else "每次复习单词量",
+                value = (current?.reviewCount ?: 20).toFloat(),
+                onValueChange = { viewModel.setReviewCount(it.toInt()) },
+                valueRange = 1f..50f,
+                steps = 49,
+                valueText = "当前：${current?.reviewCount ?: 20} ${if (isByGroup) "组/次" else "词/次"}"
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 默认学习模式
-        Card {
-            RadioButtonPreference(
-                title = "阅读",
-                selected = (current?.studyMode ?: "reading") == "reading",
-                onClick = { viewModel.setStudyMode("reading") }
-            )
-            RadioButtonPreference(
-                title = "选义",
-                selected = (current?.studyMode ?: "reading") == "choice",
-                onClick = { viewModel.setStudyMode("choice") }
-            )
-            RadioButtonPreference(
-                title = "拼写",
-                selected = (current?.studyMode ?: "reading") == "spelling",
-                onClick = { viewModel.setStudyMode("spelling") }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 发音口音
+        // ── 发音设置 ──
+        SmallTitle(text = "发音设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
         Card {
             RadioButtonPreference(
                 title = "美式发音",
@@ -86,11 +85,10 @@ fun StudySettingsPage(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 自动发音
         Card {
             SwitchPreference(
-                title = "自动发音",
-                summary = "学习时自动朗读单词",
+                title = "拼写自动朗读",
+                summary = "拼写模式下输入前自动朗读单词（仅按词模式生效）",
                 checked = current?.autoPronounce ?: true,
                 onCheckedChange = { viewModel.setAutoPronounce(it) }
             )

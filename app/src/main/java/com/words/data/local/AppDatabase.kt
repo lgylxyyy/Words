@@ -19,7 +19,7 @@ import com.words.data.local.entity.*
         StudySettingsEntity::class,
         StudyRecordEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "words.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build().also { instance = it }
             }
         }
@@ -60,6 +60,16 @@ abstract class AppDatabase : RoomDatabase() {
                     "UPDATE word_books SET isCurrent = 1 WHERE id = " +
                         "(SELECT id FROM word_books ORDER BY importTime DESC LIMIT 1)"
                 )
+            }
+        }
+
+        /**
+         * v2→v3：study_settings 增加 studyUnit 和 reviewCount 列。
+         */
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN studyUnit TEXT NOT NULL DEFAULT 'group'")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 20")
             }
         }
     }

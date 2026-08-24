@@ -116,7 +116,7 @@ fun WordBookPage(
         }
 
         // ── 选择词书（小标题）──
-        SmallTitle(text = "选择词书")
+        SmallTitle(text = "选择词书", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
         if (books.isEmpty()) {
             Card {
                 Column(

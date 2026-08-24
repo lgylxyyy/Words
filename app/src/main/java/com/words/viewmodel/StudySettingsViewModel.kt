@@ -28,4 +28,8 @@ class StudySettingsViewModel(
     fun setAccent(accent: String) = viewModelScope.launch { repository.setAccent(accent) }
 
     fun setThemeMode(mode: String) = viewModelScope.launch { repository.setThemeMode(mode) }
+
+    fun setStudyUnit(unit: String) = viewModelScope.launch { repository.setStudyUnit(unit) }
+
+    fun setReviewCount(n: Int) = viewModelScope.launch { repository.setReviewCount(n) }
 }

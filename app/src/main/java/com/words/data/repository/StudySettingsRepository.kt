@@ -49,4 +49,14 @@ class StudySettingsRepository(
         val s = getSettings()
         dao.update(s.copy(themeMode = mode))
     }
+
+    suspend fun setStudyUnit(unit: String) {
+        val s = getSettings()
+        dao.update(s.copy(studyUnit = unit))
+    }
+
+    suspend fun setReviewCount(n: Int) {
+        val s = getSettings()
+        dao.update(s.copy(reviewCount = n))
+    }
 }

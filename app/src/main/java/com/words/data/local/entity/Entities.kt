@@ -125,7 +125,9 @@ data class StudySettingsEntity(
     val studyMode: String = "reading",  // 默认学习模式
     val autoPronounce: Boolean = true,  // 自动发音
     val accent: String = "american",    // 美式 / 英式
-    val themeMode: String = "system"    // system / light / dark
+    val themeMode: String = "system",    // system / light / dark
+    val studyUnit: String = "group",     // "group" 按组 / "word" 按词
+    val reviewCount: Int = 20            // 每次复习组数或单词量
 )
 
 /**

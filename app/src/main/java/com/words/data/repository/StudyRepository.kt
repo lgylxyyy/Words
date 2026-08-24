@@ -72,6 +72,40 @@ class StudyRepository(
     }
 
     /**
+     * 保存当前进度（退出学习时调用，不累加学习记录）。
+     */
+    suspend fun saveProgress(
+        bookId: Long,
+        currentGroupIndex: Int,
+        mode: String,
+        totalGroups: Int
+    ) {
+        val completed = (currentGroupIndex + 1) >= totalGroups
+        val now = System.currentTimeMillis()
+        val existing = progressDao.getByBook(bookId)
+        if (existing != null) {
+            progressDao.update(
+                existing.copy(
+                    currentGroupIndex = currentGroupIndex,
+                    lastStudyTime = now,
+                    isCompleted = completed,
+                    studyMode = mode
+                )
+            )
+        } else {
+            progressDao.insert(
+                LearningProgressEntity(
+                    bookId = bookId,
+                    currentGroupIndex = currentGroupIndex,
+                    lastStudyTime = now,
+                    isCompleted = completed,
+                    studyMode = mode
+                )
+            )
+        }
+    }
+
+    /**
      * 完成学习：推进进度 + 累加学习记录。
      */
     suspend fun finishSession(
