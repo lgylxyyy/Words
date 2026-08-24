@@ -78,4 +78,9 @@ class StudySettingsRepository(
         val s = getSettings()
         dao.update(s.copy(shuffleReading = enabled))
     }
+
+    suspend fun setPreferSynonym(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(preferSynonym = enabled))
+    }
 }

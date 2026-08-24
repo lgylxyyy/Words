@@ -130,7 +130,8 @@ data class StudySettingsEntity(
     val reviewCount: Int = 20,           // 每次复习组数或单词量
     val sessionState: String? = null,    // JSON: 会话状态
     val highlightMainWord: Boolean = true, // 按组阅读时主词加粗突出；按词模式下无效
-    val shuffleReading: Boolean = false   // 按词阅读时打乱顺序；按组模式下无效
+    val shuffleReading: Boolean = false,  // 按词阅读时打乱顺序；按组模式下无效
+    val preferSynonym: Boolean = false    // 选义干扰项优先用同组派生词释义
 )
 
 /**

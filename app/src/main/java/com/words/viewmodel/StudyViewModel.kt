@@ -29,6 +29,7 @@ data class StudyUiState(
     val studyUnit: String = "group",  // "group" 按组 / "word" 按词
     val highlightMainWord: Boolean = true,  // 按组阅读主词突出
     val shuffleReading: Boolean = false,    // 按词阅读打乱顺序
+    val preferSynonym: Boolean = false,     // 选义干扰项优先同组派生词
     // 当前模式
     val selectedMode: Int = 0,        // 0=阅读 1=选义 2=拼写
     val currentPhase: StudyPhase = StudyPhase.READING,
@@ -86,13 +87,14 @@ class StudyViewModel(
                 if (settings == null) return@collect
                 // 阅读设置变化 → 直接更新状态
                 val s = _state.value
-                Log.d("StudyVM", "settings collect: highlight=${settings.highlightMainWord} shuffle=${settings.shuffleReading} stateHighlight=${s.highlightMainWord} stateShuffle=${s.shuffleReading}")
+                Log.d("StudyVM", "settings collect: highlight=${settings.highlightMainWord} shuffle=${settings.shuffleReading} preferSynonym=${settings.preferSynonym}")
                 if (settings.highlightMainWord != s.highlightMainWord ||
-                    settings.shuffleReading != s.shuffleReading) {
-                    Log.d("StudyVM", "updating highlight/shuffle: ${settings.highlightMainWord}/${settings.shuffleReading}")
+                    settings.shuffleReading != s.shuffleReading ||
+                    settings.preferSynonym != s.preferSynonym) {
                     _state.value = s.copy(
                         highlightMainWord = settings.highlightMainWord,
-                        shuffleReading = settings.shuffleReading
+                        shuffleReading = settings.shuffleReading,
+                        preferSynonym = settings.preferSynonym
                     )
                     lastHighlightMainWord = settings.highlightMainWord
                     lastShuffleReading = settings.shuffleReading
@@ -180,6 +182,7 @@ class StudyViewModel(
             studyUnit = settings.studyUnit, selectedMode = 0,
             highlightMainWord = settings.highlightMainWord,
             shuffleReading = settings.shuffleReading,
+            preferSynonym = settings.preferSynonym,
             bookDefinitions = bookDefinitions,
             choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
             wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
@@ -209,7 +212,7 @@ class StudyViewModel(
                 groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
                 isLoading = false, bookName = book.name,
                 favoriteWordIds = favorites, startGroup = safeStart, totalGroupsInBook = book.totalGroups,
-                studyUnit = settings.studyUnit, bookDefinitions = bookDefinitions,
+                studyUnit = settings.studyUnit, preferSynonym = settings.preferSynonym, bookDefinitions = bookDefinitions,
                 choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
                 wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
                 passedCount = 0, totalCount = allWords.size,
@@ -322,11 +325,24 @@ class StudyViewModel(
     fun initChoiceOptions() {
         val word = currentWord ?: return
         val s = _state.value
-        // 干扰项优先用整本词书的释义，避免空项
-        val wrongDefs = s.bookDefinitions
-            .filter { it != word.definition && it.isNotBlank() }
-            .shuffled()
-            .take(3)
+        val wrongDefs = mutableListOf<String>()
+        // 开关开启：优先取同组（主词+派生词）其他词的释义作为干扰项
+        if (s.preferSynonym) {
+            val sameGroup = s.groups.firstOrNull { g -> g.entries.any { it.id == word.id } }
+            sameGroup?.entries
+                ?.filter { it.id != word.id && it.definition.isNotBlank() }
+                ?.map { it.definition }
+                ?.distinct()
+                ?.shuffled()
+                ?.forEach { if (wrongDefs.size < 3) wrongDefs.add(it) }
+        }
+        // 不够再从整本词书补充，避免空项
+        if (wrongDefs.size < 3) {
+            s.bookDefinitions
+                .filter { it != word.definition && it !in wrongDefs && it.isNotBlank() }
+                .shuffled()
+                .forEach { if (wrongDefs.size < 3) wrongDefs.add(it) }
+        }
         val options = mutableListOf(word.definition); options.addAll(wrongDefs); while (options.size < 4) options.add("—")
         val shuffled = options.shuffled()
         _state.value = s.copy(choiceOptions = shuffled, choiceCorrectIndex = shuffled.indexOf(word.definition), choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1)
@@ -579,6 +595,7 @@ class StudyViewModel(
                 studyUnit = o.optString("studyUnit", "group"),
                 highlightMainWord = o.optBoolean("highlightMainWord", true),
                 shuffleReading = o.optBoolean("shuffleReading", false),
+                preferSynonym = o.optBoolean("preferSynonym", false),
                 selectedMode = o.optInt("selectedMode", 0),
                 currentPhase = restoredPhase,
                 knowWords = restoreWords(o.optJSONArray("knowWords") ?: JSONArray()),

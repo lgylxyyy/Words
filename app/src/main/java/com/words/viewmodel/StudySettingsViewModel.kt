@@ -36,4 +36,6 @@ class StudySettingsViewModel(
     fun setHighlightMainWord(enabled: Boolean) = viewModelScope.launch { repository.setHighlightMainWord(enabled) }
 
     fun setShuffleReading(enabled: Boolean) = viewModelScope.launch { repository.setShuffleReading(enabled) }
+
+    fun setPreferSynonym(enabled: Boolean) = viewModelScope.launch { repository.setPreferSynonym(enabled) }
 }

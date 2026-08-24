@@ -70,6 +70,17 @@ fun StudySettingsPage(
             }
         }
 
+        // ── 选义设置 ──
+        SmallTitle(text = "选义设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
+        Card {
+            SwitchPreference(
+                title = "同组派生词优先",
+                summary = "选义干扰项优先用同组（主词+派生词）的释义，不够再从词书补充",
+                checked = current?.preferSynonym ?: false,
+                onCheckedChange = { viewModel.setPreferSynonym(it) }
+            )
+        }
+
         // ── 学习数量 ──
         SmallTitle(text = "学习设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
         Card {
