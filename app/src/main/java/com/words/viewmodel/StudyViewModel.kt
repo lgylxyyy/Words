@@ -107,10 +107,10 @@ class StudyViewModel(
     fun checkSettingsChanged() {
         viewModelScope.launch {
             val settings = getSettings()
+            // 学习数量/单位变化 → 重新加载会话
             if (settings.groupsPerSession != lastGroupsPerSession ||
                 settings.studyUnit != lastStudyUnit ||
                 settings.reviewCount != lastReviewCount) {
-                // 设置变了，清空旧会话，重新加载
                 settingsRepository.setSessionState(null)
                 lastGroupsPerSession = settings.groupsPerSession
                 lastStudyUnit = settings.studyUnit
@@ -118,6 +118,15 @@ class StudyViewModel(
                 val book = repository.getActiveBook() ?: return@launch
                 _state.value = _state.value.copy(isLoading = true)
                 loadGroups(book.id, settings)
+            }
+            // 阅读设置变化 → 直接更新状态（不需要重新加载）
+            val s = _state.value
+            if (settings.highlightMainWord != s.highlightMainWord ||
+                settings.shuffleReading != s.shuffleReading) {
+                _state.value = s.copy(
+                    highlightMainWord = settings.highlightMainWord,
+                    shuffleReading = settings.shuffleReading
+                )
             }
         }
     }

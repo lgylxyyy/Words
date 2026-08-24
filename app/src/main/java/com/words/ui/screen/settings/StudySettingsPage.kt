@@ -1,8 +1,5 @@
 package com.words.ui.screen.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,32 +50,17 @@ fun StudySettingsPage(
             )
         }
 
-        // ── 阅读显示（按组→主词突出；按词→随机阅读），用 AnimatedVisibility 切换 ──
-        SmallTitle(text = "阅读显示", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
-
-        // 主词突出显示（仅按组有效）
-        AnimatedVisibility(
-            visible = isByGroup,
-            enter = expandVertically(expandFrom = androidx.compose.ui.Alignment.Top),
-            exit = shrinkVertically(shrinkTowards = androidx.compose.ui.Alignment.Top)
-        ) {
-            Card {
+        // ── 阅读设置（共用一个卡片，按组显示主词突出，按词显示随机阅读）──
+        SmallTitle(text = "阅读设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
+        Card {
+            if (isByGroup) {
                 SwitchPreference(
                     title = "主词突出显示",
                     summary = "按组阅读时主词加粗显示",
                     checked = current?.highlightMainWord ?: true,
                     onCheckedChange = { viewModel.setHighlightMainWord(it) }
                 )
-            }
-        }
-
-        // 随机阅读（仅按词有效）
-        AnimatedVisibility(
-            visible = !isByGroup,
-            enter = expandVertically(expandFrom = androidx.compose.ui.Alignment.Top),
-            exit = shrinkVertically(shrinkTowards = androidx.compose.ui.Alignment.Top)
-        ) {
-            Card {
+            } else {
                 SwitchPreference(
                     title = "随机阅读",
                     summary = "按词阅读时打乱单词顺序",
@@ -87,8 +69,6 @@ fun StudySettingsPage(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
 
         // ── 学习数量 ──
         SmallTitle(text = "学习设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
@@ -109,7 +89,6 @@ fun StudySettingsPage(
                 steps = 49,
                 valueText = "当前：${current?.reviewCount ?: 20} ${if (isByGroup) "组/次" else "词/次"}"
             )
-            // 提示文字（放在卡片里面）
             Text(
                 text = "若当前已有学习进度，调节后可能会导致进度消失",
                 style = MiuixTheme.textStyles.footnote1,

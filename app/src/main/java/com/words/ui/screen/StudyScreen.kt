@@ -158,23 +158,35 @@ private fun StudyGroupScreen(
     title: String, backdrop: Backdrop, selectedMode: Int, onModeSelected: (Int) -> Unit
 ) {
     val speak = rememberWordTts()
-    val displayStart = state.startGroup + 1
-    val displayEnd = state.startGroup + state.groups.size
+    val byWord = state.studyUnit == "word"
+
+    // 按词模式阅读：一次一个单词（主词+派生词同级）
+    var readingWordIndex by remember { mutableIntStateOf(0) }
+    val readingWords = remember(state.groups, state.shuffleReading) {
+        val words = state.groups.flatMap { it.entries }
+        if (state.shuffleReading) words.shuffled() else words
+    }
+    if (byWord && readingWordIndex >= readingWords.size) readingWordIndex = 0
+
+    // 按组显示组数，按词显示词数
+    val displayStart: Int
+    val displayEnd: Int
+    val displayCurrent: Int
+    if (byWord) {
+        displayStart = 1
+        displayEnd = readingWords.size
+        displayCurrent = readingWordIndex + 1
+    } else {
+        displayStart = state.startGroup + 1
+        displayEnd = state.startGroup + state.groups.size
+        displayCurrent = state.currentGroupIndex + 1
+    }
     var showRangeDialog by remember { mutableStateOf(false) }
     var rangeStartValue by remember { mutableStateOf("") }
     var rangeEndValue by remember { mutableStateOf("") }
     val showFavButton = selectedMode != MODE_READING
     val currentWord = viewModel.currentWord
     val isFav = currentWord?.id?.let { it in state.favoriteWordIds } ?: false
-
-    // 按词模式阅读：一次一个单词（主词+派生词同级）
-    val byWord = state.studyUnit == "word"
-    var readingWordIndex by remember { mutableIntStateOf(0) }
-    val readingWords = remember(state.groups, state.shuffleReading) {
-        val words = state.groups.flatMap { it.entries }  // 包含主词+派生词
-        if (state.shuffleReading) words.shuffled() else words
-    }
-    if (byWord && readingWordIndex >= readingWords.size) readingWordIndex = 0
 
     // 拼写输入框状态（提升到屏幕级，让底部按钮能读取）
     val spellingInput = remember { TextFieldState("") }
@@ -294,7 +306,7 @@ private fun StudyGroupScreen(
         Spacer(modifier = Modifier.height(8.dp))
         // 进度文字：按词时显示"词"，按组时显示"组"
         val progressText = if (selectedMode == MODE_READING) {
-            "${displayStart}${unitLabel}~${displayEnd}${unitLabel} · 第${if (byWord) readingWordIndex + 1 else state.currentGroupIndex + 1}${unitLabel}"
+            "${displayStart}${unitLabel}~${displayEnd}${unitLabel} · 第${displayCurrent}${unitLabel}"
         } else {
             "${displayStart}${unitLabel}~${displayEnd}${unitLabel}"
         }
@@ -341,7 +353,7 @@ private fun StudyGroupScreen(
     OverlayDialog(show = showRangeDialog, title = "学习范围", onDismissRequest = { showRangeDialog = false }) {
         val startState = remember { TextFieldState(displayStart.toString()) }; val endState = remember { TextFieldState(displayEnd.toString()) }
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text("共 ${if (byWord) state.groups.sumOf { it.entries.count { e -> e.isMainWord } } else state.totalGroupsInBook} ${unitLabel}，输入起始和终止${unitLabel}数", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Text("共 ${if (byWord) state.groups.sumOf { it.entries.size } else state.totalGroupsInBook} ${unitLabel}，输入起始和终止${unitLabel}数", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Spacer(modifier = Modifier.height(16.dp)); Text("起始${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(startState, Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(12.dp)); Text("终止${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(endState, Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(16.dp))
