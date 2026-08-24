@@ -32,4 +32,8 @@ class StudySettingsViewModel(
     fun setStudyUnit(unit: String) = viewModelScope.launch { repository.setStudyUnit(unit) }
 
     fun setReviewCount(n: Int) = viewModelScope.launch { repository.setReviewCount(n) }
+
+    fun setHighlightMainWord(enabled: Boolean) = viewModelScope.launch { repository.setHighlightMainWord(enabled) }
+
+    fun setShuffleReading(enabled: Boolean) = viewModelScope.launch { repository.setShuffleReading(enabled) }
 }

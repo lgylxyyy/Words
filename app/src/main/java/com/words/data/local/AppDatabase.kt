@@ -19,7 +19,7 @@ import com.words.data.local.entity.*
         StudySettingsEntity::class,
         StudyRecordEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "words.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build().also { instance = it }
             }
         }
@@ -79,6 +79,16 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN sessionState TEXT DEFAULT NULL")
+            }
+        }
+
+        /**
+         * v4→v5：study_settings 增加 highlightMainWord 和 shuffleReading 列。
+         */
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN highlightMainWord INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN shuffleReading INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

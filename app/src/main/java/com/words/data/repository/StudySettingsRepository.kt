@@ -68,4 +68,14 @@ class StudySettingsRepository(
     suspend fun getSessionState(): String? {
         return getSettings().sessionState
     }
+
+    suspend fun setHighlightMainWord(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(highlightMainWord = enabled))
+    }
+
+    suspend fun setShuffleReading(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(shuffleReading = enabled))
+    }
 }

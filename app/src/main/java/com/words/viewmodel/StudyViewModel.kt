@@ -26,6 +26,8 @@ data class StudyUiState(
     val startGroup: Int = 0,
     val totalGroupsInBook: Int = 0,
     val studyUnit: String = "group",  // "group" 按组 / "word" 按词
+    val highlightMainWord: Boolean = true,  // 按组阅读主词突出
+    val shuffleReading: Boolean = false,    // 按词阅读打乱顺序
     // 当前模式
     val selectedMode: Int = 0,        // 0=阅读 1=选义 2=拼写
     val currentPhase: StudyPhase = StudyPhase.READING,
@@ -132,6 +134,8 @@ class StudyViewModel(
             isLoading = false, noBook = false, bookName = book.name,
             favoriteWordIds = favorites, startGroup = 0, totalGroupsInBook = book.totalGroups,
             studyUnit = settings.studyUnit, selectedMode = 0,
+            highlightMainWord = settings.highlightMainWord,
+            shuffleReading = settings.shuffleReading,
             choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
             wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
             passedCount = 0, totalCount = allWords.size,
@@ -174,6 +178,21 @@ class StudyViewModel(
     // ===== 模式切换 =====
     fun switchMode(mode: Int) {
         _state.value = _state.value.copy(selectedMode = mode)
+    }
+
+    // ===== 阅读设置 =====
+    fun toggleHighlightMainWord() {
+        val s = _state.value
+        val newValue = !s.highlightMainWord
+        _state.value = s.copy(highlightMainWord = newValue)
+        viewModelScope.launch { settingsRepository.setHighlightMainWord(newValue) }
+    }
+
+    fun toggleShuffleReading() {
+        val s = _state.value
+        val newValue = !s.shuffleReading
+        _state.value = s.copy(shuffleReading = newValue)
+        viewModelScope.launch { settingsRepository.setShuffleReading(newValue) }
     }
 
     // ===== 阅读模式 =====
@@ -266,15 +285,30 @@ class StudyViewModel(
 
     fun chooseAnswer(index: Int) {
         val s = _state.value; if (s.choiceResult != ChoiceResult.NONE) return
-        _state.value = s.copy(choiceResult = if (index == s.choiceCorrectIndex) ChoiceResult.CORRECT else ChoiceResult.WRONG, choiceSelectedIndex = index)
+        val correct = index == s.choiceCorrectIndex
+        // 选对立即加点，让用户看到进度变化
+        val newProgress = if (correct) {
+            val word = currentWord
+            if (word != null) {
+                val cur = s.wordProgress[word.id] ?: 0
+                s.wordProgress.toMutableMap().also { it[word.id] = (cur + 1).coerceAtMost(3) }
+            } else s.wordProgress
+        } else s.wordProgress
+        _state.value = s.copy(
+            choiceResult = if (correct) ChoiceResult.CORRECT else ChoiceResult.WRONG,
+            choiceSelectedIndex = index,
+            wordProgress = newProgress
+        )
     }
 
     fun choiceNext() {
         val s = _state.value; if (s.choiceResult == ChoiceResult.NONE) return
         val word = currentWord ?: return
         val correct = s.choiceResult == ChoiceResult.CORRECT
+        // chooseAnswer 已经为正确答案更新了 wordProgress，这里直接读取
+        // 错误时重置为0
         val currentDots = s.wordProgress[word.id] ?: 0
-        val newDots = if (correct) (currentDots + 1).coerceAtMost(3) else 0
+        val newDots = if (correct) currentDots else 0
         val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = newDots }
         val newRounds = s.wordRounds.toMutableMap().also { it[word.id] = (it[word.id] ?: 0) + 1 }
         val newWrong = s.wordWrongCount.toMutableMap().also { if (!correct) it[word.id] = (it[word.id] ?: 0) + 1 }
@@ -405,6 +439,8 @@ class StudyViewModel(
         o.put("currentGroupIndex", s.currentGroupIndex)
         o.put("startGroup", s.startGroup)
         o.put("studyUnit", s.studyUnit)
+        o.put("highlightMainWord", s.highlightMainWord)
+        o.put("shuffleReading", s.shuffleReading)
         o.put("currentPhase", s.currentPhase.name)
         o.put("currentWordIndex", s.currentWordIndex)
         o.put("passedCount", s.passedCount)
@@ -491,6 +527,8 @@ class StudyViewModel(
                 startGroup = startGroup,
                 totalGroupsInBook = totalGroupsInBook,
                 studyUnit = o.optString("studyUnit", "group"),
+                highlightMainWord = o.optBoolean("highlightMainWord", true),
+                shuffleReading = o.optBoolean("shuffleReading", false),
                 selectedMode = o.optInt("selectedMode", 0),
                 currentPhase = restoredPhase,
                 knowWords = restoreWords(o.optJSONArray("knowWords") ?: JSONArray()),

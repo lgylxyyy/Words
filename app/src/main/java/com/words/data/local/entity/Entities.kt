@@ -128,7 +128,9 @@ data class StudySettingsEntity(
     val themeMode: String = "system",    // system / light / dark
     val studyUnit: String = "group",     // "group" 按组 / "word" 按词
     val reviewCount: Int = 20,           // 每次复习组数或单词量
-    val sessionState: String? = null     // JSON: 会话状态（phase/words/index/dots 等），退出时保存，进入时恢复
+    val sessionState: String? = null,    // JSON: 会话状态
+    val highlightMainWord: Boolean = true, // 按组阅读时主词加粗突出；按词模式下无效
+    val shuffleReading: Boolean = false   // 按词阅读时打乱顺序；按组模式下无效
 )
 
 /**

@@ -167,11 +167,12 @@ private fun StudyGroupScreen(
     val currentWord = viewModel.currentWord
     val isFav = currentWord?.id?.let { it in state.favoriteWordIds } ?: false
 
-    // 按词模式阅读：一次一个单词
+    // 按词模式阅读：一次一个单词（主词+派生词同级）
     val byWord = state.studyUnit == "word"
     var readingWordIndex by remember { mutableIntStateOf(0) }
-    val readingWords = remember(state.groups) {
-        state.groups.flatMap { it.entries }.filter { it.isMainWord }
+    val readingWords = remember(state.groups, state.shuffleReading) {
+        val words = state.groups.flatMap { it.entries }  // 包含主词+派生词
+        if (state.shuffleReading) words.shuffled() else words
     }
     if (byWord && readingWordIndex >= readingWords.size) readingWordIndex = 0
 
@@ -305,14 +306,10 @@ private fun StudyGroupScreen(
             MODE_READING -> {
                 if (byWord) {
                     val word = readingWords.getOrNull(readingWordIndex)
-                    if (word != null) {
-                        // 找到该单词所在组，显示主词+派生词
-                        val parentGroup = state.groups.find { g -> g.entries.any { it.id == word.id } }
-                        StudyReadingWordCard(word, parentGroup?.entries ?: emptyList(), speak)
-                    }
+                    if (word != null) StudyReadingWordCardByWord(word, speak)
                 } else {
                     val group = state.groups.getOrNull(state.currentGroupIndex)
-                    if (group != null) StudyGroupCard(group, speak, state.favoriteWordIds) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
+                    if (group != null) StudyGroupCard(group, speak, state.favoriteWordIds, state.highlightMainWord) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
                 }
             }
             MODE_CHOICE -> {
@@ -357,13 +354,11 @@ private fun StudyGroupScreen(
     }
 }
 
-// ===== 阅读模式（按词）：单词大居中 + 派生词 =====
+// ===== 阅读模式（按词）：卡片居中，大小固定，只改变内容，主词派生词同级无标签 =====
 @Composable
-private fun StudyReadingWordCard(word: WordEntryEntity, groupEntries: List<WordEntryEntity>, onSpeak: (String) -> Unit) {
-    val derivatives = groupEntries.filter { !it.isMainWord }
+private fun StudyReadingWordCardByWord(word: WordEntryEntity, onSpeak: (String) -> Unit) {
     Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 24.dp, vertical = 32.dp)) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // 主词
             Text(word.word, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
                 modifier = Modifier.clickable { onSpeak(word.word) })
@@ -373,47 +368,27 @@ private fun StudyReadingWordCard(word: WordEntryEntity, groupEntries: List<WordE
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(word.definition, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-            // 派生词
-            if (derivatives.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
-                derivatives.forEach { d ->
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(d.word, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(d.word) })
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("派生", fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                            val detailLine = listOf(d.phonetic, d.definition).filter { it.isNotBlank() }.joinToString("  ")
-                            if (detailLine.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(detailLine, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
-// ===== 阅读模式（按组）=====
+// ===== 阅读模式（按组）：主词突出显示开关控制 =====
 @Composable
-private fun StudyGroupCard(group: StudyGroup, onSpeak: (String) -> Unit, favoriteWordIds: Set<Long>, onToggleFavorite: (WordEntryEntity) -> Unit) {
+private fun StudyGroupCard(group: StudyGroup, onSpeak: (String) -> Unit, favoriteWordIds: Set<Long>, highlightMainWord: Boolean, onToggleFavorite: (WordEntryEntity) -> Unit) {
     Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
         Column { group.entries.forEachIndexed { i, entry ->
             if (i > 0) Spacer(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
-            StudyWordItem(entry, onSpeak, entry.id in favoriteWordIds) { onToggleFavorite(entry) }
+            StudyWordItem(entry, onSpeak, entry.id in favoriteWordIds, highlightMainWord) { onToggleFavorite(entry) }
         } }
     }
 }
 @Composable
-private fun StudyWordItem(entry: WordEntryEntity, onSpeak: (String) -> Unit, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
+private fun StudyWordItem(entry: WordEntryEntity, onSpeak: (String) -> Unit, isFavorite: Boolean, highlightMainWord: Boolean, onToggleFavorite: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(entry.word, style = MiuixTheme.textStyles.body1, fontWeight = if (entry.isMainWord) FontWeight.Bold else FontWeight.Normal, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(entry.word) })
+                val isBold = entry.isMainWord && highlightMainWord
+                Text(entry.word, style = MiuixTheme.textStyles.body1, fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(entry.word) })
                 if (!entry.isMainWord) { Spacer(modifier = Modifier.width(6.dp)); Text("派生", fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
             }
             val detailLine = listOf(entry.phonetic, entry.definition).filter { it.isNotBlank() }.joinToString("  ")
