@@ -318,7 +318,10 @@ private fun StudyGroupScreen(
                     if (word != null) StudyReadingWordCardByWord(word, speak)
                 } else {
                     val group = state.groups.getOrNull(state.currentGroupIndex)
-                    if (group != null) StudyGroupCard(group, speak, state.favoriteWordIds, state.highlightMainWord) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
+                    if (group != null) {
+                        android.util.Log.d("StudyScreen", "StudyGroupCard: highlightMainWord=${state.highlightMainWord}")
+                        StudyGroupCard(group, speak, state.favoriteWordIds, state.highlightMainWord) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
+                    }
                 }
             }
             MODE_CHOICE -> {

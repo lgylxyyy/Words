@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -83,8 +84,10 @@ class StudyViewModel(
                 if (settings == null) return@collect
                 // 阅读设置变化 → 直接更新状态
                 val s = _state.value
+                Log.d("StudyVM", "settings collect: highlight=${settings.highlightMainWord} shuffle=${settings.shuffleReading} stateHighlight=${s.highlightMainWord} stateShuffle=${s.shuffleReading}")
                 if (settings.highlightMainWord != s.highlightMainWord ||
                     settings.shuffleReading != s.shuffleReading) {
+                    Log.d("StudyVM", "updating highlight/shuffle: ${settings.highlightMainWord}/${settings.shuffleReading}")
                     _state.value = s.copy(
                         highlightMainWord = settings.highlightMainWord,
                         shuffleReading = settings.shuffleReading
@@ -138,7 +141,30 @@ class StudyViewModel(
 
     private suspend fun loadGroups(bookId: Long, settings: StudySettingsEntity) {
         val book = repository.getActiveBook() ?: return
-        val groups = repository.buildSession(bookId, 0, settings.groupsPerSession)
+        val isByWord = settings.studyUnit == "word"
+        val targetCount = settings.groupsPerSession
+        Log.d("StudyVM", "loadGroups: studyUnit=${settings.studyUnit} highlight=${settings.highlightMainWord} shuffle=${settings.shuffleReading} groupsPerSession=$targetCount isByWord=$isByWord")
+
+        // 按组模式：直接取 N 组；按词模式：取足够多的组，然后裁剪到 N 个词
+        val rawGroups = repository.buildSession(bookId, 0, if (isByWord) book.totalGroups else targetCount)
+        val groups = if (isByWord) {
+            val result = mutableListOf<StudyGroup>()
+            var wordCount = 0
+            for (g in rawGroups) {
+                if (wordCount >= targetCount) break
+                val remaining = targetCount - wordCount
+                if (g.entries.size <= remaining) {
+                    result.add(g)
+                    wordCount += g.entries.size
+                } else {
+                    // 裁剪最后一个组，只取需要的词数
+                    result.add(g.copy(entries = g.entries.take(remaining)))
+                    wordCount = targetCount
+                }
+            }
+            result
+        } else rawGroups
+
         val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
         val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
         // 清空旧会话状态
