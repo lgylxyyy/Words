@@ -319,8 +319,13 @@ private fun StudyGroupScreen(
                 } else {
                     val group = state.groups.getOrNull(state.currentGroupIndex)
                     if (group != null) {
-                        android.util.Log.d("StudyScreen", "StudyGroupCard: highlightMainWord=${state.highlightMainWord}")
-                        StudyGroupCard(group, speak, state.favoriteWordIds, state.highlightMainWord) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
+                        if (state.highlightMainWord) {
+                            // 主词突出显示：主词大字号居中 + 派生词列表
+                            StudyHighlightMainWordCard(group, speak)
+                        } else {
+                            // 紧凑列表：所有词等宽显示
+                            StudyGroupCard(group, speak, state.favoriteWordIds) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
+                        }
                     }
                 }
             }
@@ -384,29 +389,72 @@ private fun StudyReadingWordCardByWord(word: WordEntryEntity, onSpeak: (String) 
     }
 }
 
-// ===== 阅读模式（按组）：主词突出显示开关控制 =====
+// ===== 阅读模式（按组 + 主词突出关闭）：紧凑列表 =====
 @Composable
-private fun StudyGroupCard(group: StudyGroup, onSpeak: (String) -> Unit, favoriteWordIds: Set<Long>, highlightMainWord: Boolean, onToggleFavorite: (WordEntryEntity) -> Unit) {
+private fun StudyGroupCard(group: StudyGroup, onSpeak: (String) -> Unit, favoriteWordIds: Set<Long>, onToggleFavorite: (WordEntryEntity) -> Unit) {
     Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
         Column { group.entries.forEachIndexed { i, entry ->
             if (i > 0) Spacer(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
-            StudyWordItem(entry, onSpeak, entry.id in favoriteWordIds, highlightMainWord) { onToggleFavorite(entry) }
+            StudyWordItem(entry, onSpeak, entry.id in favoriteWordIds) { onToggleFavorite(entry) }
         } }
     }
 }
 @Composable
-private fun StudyWordItem(entry: WordEntryEntity, onSpeak: (String) -> Unit, isFavorite: Boolean, highlightMainWord: Boolean, onToggleFavorite: () -> Unit) {
+private fun StudyWordItem(entry: WordEntryEntity, onSpeak: (String) -> Unit, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val isBold = entry.isMainWord && highlightMainWord
-                Text(entry.word, style = MiuixTheme.textStyles.body1, fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(entry.word) })
+                Text(entry.word, style = MiuixTheme.textStyles.body1, fontWeight = if (entry.isMainWord) FontWeight.Bold else FontWeight.Normal, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(entry.word) })
                 if (!entry.isMainWord) { Spacer(modifier = Modifier.width(6.dp)); Text("派生", fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
             }
             val detailLine = listOf(entry.phonetic, entry.definition).filter { it.isNotBlank() }.joinToString("  ")
             if (detailLine.isNotEmpty()) { Spacer(modifier = Modifier.height(2.dp)); Text(detailLine, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
         }
         IconButton(onClick = onToggleFavorite) { Icon(if (isFavorite) MiuixIcons.FavoritesFill else MiuixIcons.Favorites, contentDescription = if (isFavorite) "取消收藏" else "收藏", modifier = Modifier.size(20.dp), tint = if (isFavorite) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary) }
+    }
+}
+
+// ===== 阅读模式（按组 + 主词突出开启）：主词大字号居中 + 派生词列表 =====
+@Composable
+private fun StudyHighlightMainWordCard(group: StudyGroup, onSpeak: (String) -> Unit) {
+    val mainWord = group.entries.firstOrNull { it.isMainWord }
+    val derivatives = group.entries.filter { !it.isMainWord }
+    Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 24.dp, vertical = 32.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (mainWord != null) {
+                // 主词大字号居中
+                Text(mainWord.word, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+                    modifier = Modifier.clickable { onSpeak(mainWord.word) })
+                if (mainWord.phonetic.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(mainWord.phonetic, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, textAlign = TextAlign.Center)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(mainWord.definition, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            }
+            // 派生词列表
+            if (derivatives.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
+                derivatives.forEach { d ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(d.word, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(d.word) })
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("派生", fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                            val detailLine = listOf(d.phonetic, d.definition).filter { it.isNotBlank() }.joinToString("  ")
+                            if (detailLine.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(detailLine, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
