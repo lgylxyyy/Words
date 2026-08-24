@@ -52,7 +52,9 @@ data class StudyUiState(
     val totalCount: Int = 0,
     // 权重记录
     val wordRounds: Map<Long, Int> = emptyMap(),
-    val wordWrongCount: Map<Long, Int> = emptyMap()
+    val wordWrongCount: Map<Long, Int> = emptyMap(),
+    // 整本词书所有非空释义（选义选项补充源）
+    val bookDefinitions: List<String> = emptyList()
 )
 
 enum class StudyPhase { READING, KNOW, CHOICE, SPELLING }
@@ -167,6 +169,8 @@ class StudyViewModel(
 
         val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
         val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
+        // 整本词书的释义，供选义选项补充
+        val bookDefinitions = repository.getAllDefinitions(bookId)
         // 清空旧会话状态
         settingsRepository.setSessionState(null)
         _state.value = _state.value.copy(
@@ -176,6 +180,7 @@ class StudyViewModel(
             studyUnit = settings.studyUnit, selectedMode = 0,
             highlightMainWord = settings.highlightMainWord,
             shuffleReading = settings.shuffleReading,
+            bookDefinitions = bookDefinitions,
             choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
             wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
             passedCount = 0, totalCount = allWords.size,
@@ -198,12 +203,13 @@ class StudyViewModel(
             val groups = repository.buildSession(book.id, safeStart, count)
             val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
             val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
+            val bookDefinitions = repository.getAllDefinitions(book.id)
             lastGroupsPerSession = count
             _state.value = _state.value.copy(
                 groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
                 isLoading = false, bookName = book.name,
                 favoriteWordIds = favorites, startGroup = safeStart, totalGroupsInBook = book.totalGroups,
-                studyUnit = settings.studyUnit,
+                studyUnit = settings.studyUnit, bookDefinitions = bookDefinitions,
                 choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
                 wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
                 passedCount = 0, totalCount = allWords.size,
@@ -316,8 +322,11 @@ class StudyViewModel(
     fun initChoiceOptions() {
         val word = currentWord ?: return
         val s = _state.value
-        val allSessionWords = s.groups.flatMap { it.entries }
-        val wrongDefs = allSessionWords.filter { it.id != word.id && it.definition.isNotBlank() }.map { it.definition }.distinct().shuffled().take(3)
+        // 干扰项优先用整本词书的释义，避免空项
+        val wrongDefs = s.bookDefinitions
+            .filter { it != word.definition && it.isNotBlank() }
+            .shuffled()
+            .take(3)
         val options = mutableListOf(word.definition); options.addAll(wrongDefs); while (options.size < 4) options.add("—")
         val shuffled = options.shuffled()
         _state.value = s.copy(choiceOptions = shuffled, choiceCorrectIndex = shuffled.indexOf(word.definition), choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1)
@@ -553,6 +562,7 @@ class StudyViewModel(
             for (k in wwJson.keys()) wordWrongCount[k.toLong()] = wwJson.getInt(k)
 
             val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
+            val bookDefinitions = repository.getAllDefinitions(book.id)
 
             val restoredPhase = try { StudyPhase.valueOf(o.getString("currentPhase")) } catch (_: Exception) { StudyPhase.READING }
 
@@ -586,7 +596,8 @@ class StudyViewModel(
                 passedCount = o.optInt("passedCount", 0),
                 totalCount = o.optInt("totalCount", allWords.size),
                 wordRounds = wordRounds,
-                wordWrongCount = wordWrongCount
+                wordWrongCount = wordWrongCount,
+                bookDefinitions = bookDefinitions
             )
         } catch (_: Exception) {
             null

@@ -53,6 +53,15 @@ class StudyRepository(
         return wordEntryDao.getByGroup(groupId).sortedBy { !it.isMainWord }
     }
 
+    /** 获取整本词书所有非空释义（选义选项补充源） */
+    suspend fun getAllDefinitions(bookId: Long): List<String> {
+        val groups = wordGroupDao.getByBook(bookId)
+        return groups.flatMap { wordEntryDao.getByGroup(it.id) }
+            .map { it.definition }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+
     /**
      * 构建一次学习会话的组列表。
      * 从 currentGroupIndex 起取 groupCount 组，每组包含主词+派生词。
