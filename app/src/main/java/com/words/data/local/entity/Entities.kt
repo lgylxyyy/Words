@@ -127,7 +127,8 @@ data class StudySettingsEntity(
     val accent: String = "american",    // 美式 / 英式
     val themeMode: String = "system",    // system / light / dark
     val studyUnit: String = "group",     // "group" 按组 / "word" 按词
-    val reviewCount: Int = 20            // 每次复习组数或单词量
+    val reviewCount: Int = 20,           // 每次复习组数或单词量
+    val sessionState: String? = null     // JSON: 会话状态（phase/words/index/dots 等），退出时保存，进入时恢复
 )
 
 /**

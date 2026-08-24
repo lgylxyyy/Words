@@ -19,7 +19,7 @@ import com.words.data.local.entity.*
         StudySettingsEntity::class,
         StudyRecordEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "words.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build().also { instance = it }
             }
         }
@@ -70,6 +70,15 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN studyUnit TEXT NOT NULL DEFAULT 'group'")
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 20")
+            }
+        }
+
+        /**
+         * v3→v4：study_settings 增加 sessionState 列（JSON 会话状态）。
+         */
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN sessionState TEXT DEFAULT NULL")
             }
         }
     }

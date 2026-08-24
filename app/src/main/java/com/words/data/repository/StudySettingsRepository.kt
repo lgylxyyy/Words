@@ -59,4 +59,13 @@ class StudySettingsRepository(
         val s = getSettings()
         dao.update(s.copy(reviewCount = n))
     }
+
+    suspend fun setSessionState(json: String?) {
+        val s = getSettings()
+        dao.update(s.copy(sessionState = json))
+    }
+
+    suspend fun getSessionState(): String? {
+        return getSettings().sessionState
+    }
 }

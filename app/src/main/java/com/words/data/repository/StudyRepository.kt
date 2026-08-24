@@ -48,6 +48,11 @@ class StudyRepository(
 
     suspend fun getProgress(bookId: Long): LearningProgressEntity? = progressDao.getByBook(bookId)
 
+    /** 根据 groupId 获取单词列表（会话恢复用） */
+    suspend fun getWordEntriesByGroupId(groupId: Long): List<WordEntryEntity> {
+        return wordEntryDao.getByGroup(groupId).sortedBy { !it.isMainWord }
+    }
+
     /**
      * 构建一次学习会话的组列表。
      * 从 currentGroupIndex 起取 groupCount 组，每组包含主词+派生词。

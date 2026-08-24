@@ -13,10 +13,13 @@ import com.words.di.AppViewModelProvider
 import com.words.viewmodel.StudySettingsViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 
 @Composable
 fun StudySettingsPage(
@@ -67,6 +70,13 @@ fun StudySettingsPage(
                 valueText = "当前：${current?.reviewCount ?: 20} ${if (isByGroup) "组/次" else "词/次"}"
             )
         }
+
+        Text(
+            text = "若当前已有学习进度调节后可能会丢失",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 4.dp)
+        )
 
         // ── 发音设置 ──
         SmallTitle(text = "发音设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))

@@ -7,10 +7,13 @@ import com.words.data.local.entity.WordEntryEntity
 import com.words.data.repository.SavedWordRepository
 import com.words.data.repository.StudyGroup
 import com.words.data.repository.StudyRepository
+import com.words.data.repository.StudySettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class StudyUiState(
     val groups: List<StudyGroup> = emptyList(),
@@ -24,9 +27,10 @@ data class StudyUiState(
     val totalGroupsInBook: Int = 0,
     val studyUnit: String = "group",  // "group" 按组 / "word" 按词
     // 当前模式
+    val selectedMode: Int = 0,        // 0=阅读 1=选义 2=拼写
     val currentPhase: StudyPhase = StudyPhase.READING,
     // 认识/不认识预判阶段（选义模式第一遍）
-    val knowWords: List<WordEntryEntity> = emptyList(),  // 待判断单词
+    val knowWords: List<WordEntryEntity> = emptyList(),
     val knowIndex: Int = 0,
     // 选义模式
     val choiceOptions: List<String> = emptyList(),
@@ -37,15 +41,15 @@ data class StudyUiState(
     val spellingResult: SpellingResult = SpellingResult.NONE,
     val spellingConsecutiveWrong: Int = 0,
     // 词级进度
-    val wordProgress: Map<Long, Int> = emptyMap(),         // wordId → 连续正确次数（0~3）
-    val choiceWords: List<WordEntryEntity> = emptyList(),  // 选义待学习单词
-    val spellingWords: List<WordEntryEntity> = emptyList(), // 拼写待学习单词
+    val wordProgress: Map<Long, Int> = emptyMap(),
+    val choiceWords: List<WordEntryEntity> = emptyList(),
+    val spellingWords: List<WordEntryEntity> = emptyList(),
     val currentWordIndex: Int = 0,
     val passedCount: Int = 0,
     val totalCount: Int = 0,
-    // 权重记录（复习模式用）
-    val wordRounds: Map<Long, Int> = emptyMap(),            // wordId → 经历轮次数
-    val wordWrongCount: Map<Long, Int> = emptyMap()         // wordId → 累计错误次数
+    // 权重记录
+    val wordRounds: Map<Long, Int> = emptyMap(),
+    val wordWrongCount: Map<Long, Int> = emptyMap()
 )
 
 enum class StudyPhase { READING, KNOW, CHOICE, SPELLING }
@@ -55,11 +59,17 @@ enum class SpellingResult { NONE, CORRECT, WRONG }
 class StudyViewModel(
     private val repository: StudyRepository,
     private val savedWordRepository: SavedWordRepository,
+    private val settingsRepository: StudySettingsRepository,
     private val getSettings: suspend () -> StudySettingsEntity
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StudyUiState())
     val state: StateFlow<StudyUiState> = _state
+
+    // 跟踪上次加载时的设置值，用于检测变化
+    private var lastGroupsPerSession = 0
+    private var lastStudyUnit = ""
+    private var lastReviewCount = 0
 
     init { loadSession() }
 
@@ -69,27 +79,66 @@ class StudyViewModel(
             val settings = getSettings()
             val book = repository.getActiveBook()
             if (book == null) { _state.value = _state.value.copy(isLoading = false, noBook = true); return@launch }
-            val progress = repository.getProgress(book.id)
-            val startIndex = progress?.currentGroupIndex ?: 0
-            loadGroups(book.id, startIndex, settings.groupsPerSession, book.name, book.totalGroups, settings.studyUnit)
+
+            // 尝试恢复保存的会话
+            val sessionJson = settingsRepository.getSessionState()
+            if (sessionJson != null) {
+                val restored = restoreSessionState(sessionJson, book.name, book.totalGroups)
+                if (restored != null) {
+                    lastGroupsPerSession = settings.groupsPerSession
+                    lastStudyUnit = settings.studyUnit
+                    lastReviewCount = settings.reviewCount
+                    _state.value = restored.copy(isLoading = false)
+                    return@launch
+                }
+            }
+
+            // 无保存会话，正常加载
+            lastGroupsPerSession = settings.groupsPerSession
+            lastStudyUnit = settings.studyUnit
+            lastReviewCount = settings.reviewCount
+            loadGroups(book.id, settings)
         }
     }
 
-    private suspend fun loadGroups(bookId: Long, startIndex: Int, groupCount: Int, bookName: String, totalGroupsInBook: Int, studyUnit: String) {
-        val groups = repository.buildSession(bookId, startIndex, groupCount)
+    /** 检测设置变化，必要时重新加载 */
+    fun checkSettingsChanged() {
+        viewModelScope.launch {
+            val settings = getSettings()
+            if (settings.groupsPerSession != lastGroupsPerSession ||
+                settings.studyUnit != lastStudyUnit ||
+                settings.reviewCount != lastReviewCount) {
+                // 设置变了，清空旧会话，重新加载
+                settingsRepository.setSessionState(null)
+                lastGroupsPerSession = settings.groupsPerSession
+                lastStudyUnit = settings.studyUnit
+                lastReviewCount = settings.reviewCount
+                val book = repository.getActiveBook() ?: return@launch
+                _state.value = _state.value.copy(isLoading = true)
+                loadGroups(book.id, settings)
+            }
+        }
+    }
+
+    private suspend fun loadGroups(bookId: Long, settings: StudySettingsEntity) {
+        val book = repository.getActiveBook() ?: return
+        val groups = repository.buildSession(bookId, 0, settings.groupsPerSession)
         val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
         val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
+        // 清空旧会话状态
+        settingsRepository.setSessionState(null)
         _state.value = _state.value.copy(
             groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
-            isLoading = false, noBook = false, bookName = bookName,
-            favoriteWordIds = favorites, startGroup = startIndex, totalGroupsInBook = totalGroupsInBook,
-            studyUnit = studyUnit,
+            isLoading = false, noBook = false, bookName = book.name,
+            favoriteWordIds = favorites, startGroup = 0, totalGroupsInBook = book.totalGroups,
+            studyUnit = settings.studyUnit, selectedMode = 0,
             choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
             wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
             passedCount = 0, totalCount = allWords.size,
             wordRounds = emptyMap(), wordWrongCount = emptyMap(),
             currentPhase = StudyPhase.READING, spellingConsecutiveWrong = 0,
-            knowWords = emptyList(), knowIndex = 0
+            knowWords = emptyList(), knowIndex = 0,
+            choiceOptions = emptyList(), choiceCorrectIndex = 0, choiceSelectedIndex = -1
         )
     }
 
@@ -99,9 +148,32 @@ class StudyViewModel(
             val safeStart = (start - 1).coerceIn(0, book.totalGroups - 1)
             val count = end.coerceIn(start, book.totalGroups) - safeStart
             if (count <= 0) return@launch
+            val settings = getSettings()
             _state.value = _state.value.copy(isLoading = true)
-            loadGroups(book.id, safeStart, count, book.name, book.totalGroups, _state.value.studyUnit)
+            settingsRepository.setSessionState(null)
+            val groups = repository.buildSession(book.id, safeStart, count)
+            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
+            val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
+            lastGroupsPerSession = count
+            _state.value = _state.value.copy(
+                groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
+                isLoading = false, bookName = book.name,
+                favoriteWordIds = favorites, startGroup = safeStart, totalGroupsInBook = book.totalGroups,
+                studyUnit = settings.studyUnit,
+                choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
+                wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
+                passedCount = 0, totalCount = allWords.size,
+                wordRounds = emptyMap(), wordWrongCount = emptyMap(),
+                currentPhase = StudyPhase.READING, spellingConsecutiveWrong = 0,
+                knowWords = emptyList(), knowIndex = 0,
+                choiceOptions = emptyList(), choiceCorrectIndex = 0, choiceSelectedIndex = -1
+            )
         }
+    }
+
+    // ===== 模式切换 =====
+    fun switchMode(mode: Int) {
+        _state.value = _state.value.copy(selectedMode = mode)
     }
 
     // ===== 阅读模式 =====
@@ -125,6 +197,8 @@ class StudyViewModel(
     /** 进入选义模式：先做认识/不认识预判 */
     fun enterChoiceMode() {
         val s = _state.value
+        // 已经在选义/拼写阶段，不重复进入
+        if (s.currentPhase == StudyPhase.CHOICE || s.currentPhase == StudyPhase.SPELLING) return
         val words = s.groups.flatMap { it.entries }.toMutableList().shuffled()
         _state.value = s.copy(
             currentPhase = StudyPhase.KNOW,
@@ -132,7 +206,8 @@ class StudyViewModel(
             choiceWords = words, currentWordIndex = 0,
             wordProgress = emptyMap(), passedCount = 0, totalCount = words.size,
             choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1,
-            spellingWords = emptyList(), spellingConsecutiveWrong = 0
+            spellingWords = emptyList(), spellingConsecutiveWrong = 0,
+            selectedMode = 1
         )
     }
 
@@ -223,7 +298,7 @@ class StudyViewModel(
             _state.value = s.copy(wordProgress = newProgress, choiceWords = newChoiceWords, spellingWords = newSpellingWords.shuffled(),
                 passedCount = newPassed, wordRounds = newRounds, wordWrongCount = newWrong,
                 currentPhase = StudyPhase.SPELLING, currentWordIndex = 0,
-                choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1)
+                choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1, selectedMode = 2)
             saveProgress()
         } else {
             val nextIdx = if (s.currentWordIndex >= newChoiceWords.size) 0 else s.currentWordIndex
@@ -235,11 +310,6 @@ class StudyViewModel(
     }
 
     // ===== 拼写模式 =====
-    /**
-     * 提交拼写（回车 / 下一词按钮共用）。
-     * - 正确：+1 点，从拼写列表移除，跳到下一个词
-     * - 错误：连续错误 +1，变红（输入框由 UI 处理清空），不清除单词
-     */
     fun spellingSubmit(input: String) {
         val s = _state.value; val word = currentWord ?: return
         val text = input.trim()
@@ -250,21 +320,29 @@ class StudyViewModel(
             val newDots = (currentDots + 1).coerceAtMost(3)
             val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = newDots }
             val newSpelling = s.spellingWords.toMutableList().also { it.removeAt(s.currentWordIndex) }
-            val newPassed = s.passedCount + 1
+            // 拼写通过 → 同时从 choiceWords 移除（强制通过选义）
+            val newChoice = s.choiceWords.toMutableList().also { it.removeAll { c -> c.id == word.id } }
+            var newPassed = s.passedCount + 1
+            // 如果 choiceWords 也移除了词，额外计数
+            if (s.choiceWords.any { it.id == word.id }) newPassed++
+
             if (newSpelling.isEmpty()) {
-                if (s.choiceWords.isNotEmpty()) {
-                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, passedCount = newPassed,
-                        currentPhase = StudyPhase.CHOICE, currentWordIndex = 0, spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
+                if (newChoice.isNotEmpty()) {
+                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
+                        passedCount = newPassed, currentPhase = StudyPhase.CHOICE, currentWordIndex = 0,
+                        spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
                         choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1)
                     initChoiceOptions()
                 } else {
-                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, passedCount = newPassed, isFinished = true)
-                    saveProgress()
+                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
+                        passedCount = newPassed, isFinished = true)
+                    viewModelScope.launch { clearSessionState() }
                 }
             } else {
                 val nextIdx = s.currentWordIndex.coerceAtMost(newSpelling.size - 1)
-                _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, currentWordIndex = nextIdx,
-                    passedCount = newPassed, spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0)
+                _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
+                    currentWordIndex = nextIdx, passedCount = newPassed,
+                    spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0)
             }
         } else {
             _state.value = s.copy(spellingResult = SpellingResult.WRONG, spellingConsecutiveWrong = s.spellingConsecutiveWrong + 1)
@@ -289,6 +367,8 @@ class StudyViewModel(
         }
     }
 
+    // ===== 会话状态持久化 =====
+
     /** 保存当前进度到DB（退出学习时调用，不累加学习记录） */
     fun saveProgress() {
         viewModelScope.launch {
@@ -296,6 +376,9 @@ class StudyViewModel(
             val settings = getSettings()
             repository.saveProgress(bookId = book.id, currentGroupIndex = s.startGroup + s.currentGroupIndex,
                 mode = settings.studyMode, totalGroups = book.totalGroups)
+            // 保存完整会话状态
+            val json = serializeSessionState(s)
+            settingsRepository.setSessionState(json)
         }
     }
 
@@ -307,7 +390,128 @@ class StudyViewModel(
                 repository.finishSession(bookId = book.id, groupsStudied = s.groups.size, wordsStudied = s.groups.sumOf { it.entries.size },
                     mode = settings.studyMode, lastGroupIndex = s.startGroup + s.groups.size - 1, totalGroups = book.totalGroups)
             }
+            clearSessionState()
             _state.value = _state.value.copy(isFinished = true)
+        }
+    }
+
+    private suspend fun clearSessionState() {
+        settingsRepository.setSessionState(null)
+    }
+
+    private fun serializeSessionState(s: StudyUiState): String {
+        val o = JSONObject()
+        o.put("selectedMode", s.selectedMode)
+        o.put("currentGroupIndex", s.currentGroupIndex)
+        o.put("startGroup", s.startGroup)
+        o.put("studyUnit", s.studyUnit)
+        o.put("currentPhase", s.currentPhase.name)
+        o.put("currentWordIndex", s.currentWordIndex)
+        o.put("passedCount", s.passedCount)
+        o.put("totalCount", s.totalCount)
+        o.put("spellingConsecutiveWrong", s.spellingConsecutiveWrong)
+
+        // 组ID列表（恢复 groups 用）
+        val gids = JSONArray()
+        s.groups.forEach { gids.put(it.groupId) }
+        o.put("groupIds", gids)
+
+        // 单词ID列表
+        o.put("knowWords", JSONArray(s.knowWords.map { it.id }))
+        o.put("knowIndex", s.knowIndex)
+        o.put("choiceWords", JSONArray(s.choiceWords.map { it.id }))
+        o.put("spellingWords", JSONArray(s.spellingWords.map { it.id }))
+
+        // 进度 map
+        val wp = JSONObject()
+        s.wordProgress.forEach { (k, v) -> wp.put(k.toString(), v) }
+        o.put("wordProgress", wp)
+
+        val wd = JSONObject()
+        s.wordRounds.forEach { (k, v) -> wd.put(k.toString(), v) }
+        o.put("wordRounds", wd)
+
+        val ww = JSONObject()
+        s.wordWrongCount.forEach { (k, v) -> ww.put(k.toString(), v) }
+        o.put("wordWrongCount", ww)
+
+        return o.toString()
+    }
+
+    private suspend fun restoreSessionState(json: String, bookName: String, totalGroupsInBook: Int): StudyUiState? {
+        return try {
+            val o = JSONObject(json)
+            val book = repository.getActiveBook() ?: return null
+            val groupIds = o.getJSONArray("groupIds")
+            val startGroup = o.optInt("startGroup", 0)
+
+            // 根据 groupIds 恢复 groups
+            val groups = mutableListOf<StudyGroup>()
+            for (i in 0 until groupIds.length()) {
+                val gid = groupIds.getLong(i)
+                val entries = repository.getWordEntriesByGroupId(gid)
+                if (entries.isNotEmpty()) {
+                    groups.add(StudyGroup(groupId = gid, groupIndex = i, entries = entries))
+                }
+            }
+            if (groups.isEmpty()) return null
+
+            // 恢复单词列表
+            val allWords = groups.flatMap { it.entries }
+            fun restoreWords(arr: JSONArray): List<WordEntryEntity> {
+                val ids = mutableSetOf<Long>()
+                for (i in 0 until arr.length()) ids.add(arr.getLong(i))
+                return allWords.filter { it.id in ids }
+            }
+
+            val wpJson = o.getJSONObject("wordProgress")
+            val wordProgress = mutableMapOf<Long, Int>()
+            for (k in wpJson.keys()) wordProgress[k.toLong()] = wpJson.getInt(k)
+
+            val wrJson = o.optJSONObject("wordRounds") ?: JSONObject()
+            val wordRounds = mutableMapOf<Long, Int>()
+            for (k in wrJson.keys()) wordRounds[k.toLong()] = wrJson.getInt(k)
+
+            val wwJson = o.optJSONObject("wordWrongCount") ?: JSONObject()
+            val wordWrongCount = mutableMapOf<Long, Int>()
+            for (k in wwJson.keys()) wordWrongCount[k.toLong()] = wwJson.getInt(k)
+
+            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
+
+            val restoredPhase = try { StudyPhase.valueOf(o.getString("currentPhase")) } catch (_: Exception) { StudyPhase.READING }
+
+            StudyUiState(
+                groups = groups,
+                currentGroupIndex = o.optInt("currentGroupIndex", 0),
+                isLoading = false,
+                noBook = false,
+                isFinished = false,
+                bookName = bookName,
+                favoriteWordIds = favorites,
+                startGroup = startGroup,
+                totalGroupsInBook = totalGroupsInBook,
+                studyUnit = o.optString("studyUnit", "group"),
+                selectedMode = o.optInt("selectedMode", 0),
+                currentPhase = restoredPhase,
+                knowWords = restoreWords(o.optJSONArray("knowWords") ?: JSONArray()),
+                knowIndex = o.optInt("knowIndex", 0),
+                choiceOptions = emptyList(),
+                choiceCorrectIndex = 0,
+                choiceResult = ChoiceResult.NONE,
+                choiceSelectedIndex = -1,
+                spellingResult = SpellingResult.NONE,
+                spellingConsecutiveWrong = o.optInt("spellingConsecutiveWrong", 0),
+                wordProgress = wordProgress,
+                choiceWords = restoreWords(o.optJSONArray("choiceWords") ?: JSONArray()),
+                spellingWords = restoreWords(o.optJSONArray("spellingWords") ?: JSONArray()),
+                currentWordIndex = o.optInt("currentWordIndex", 0),
+                passedCount = o.optInt("passedCount", 0),
+                totalCount = o.optInt("totalCount", allWords.size),
+                wordRounds = wordRounds,
+                wordWrongCount = wordWrongCount
+            )
+        } catch (_: Exception) {
+            null
         }
     }
 }

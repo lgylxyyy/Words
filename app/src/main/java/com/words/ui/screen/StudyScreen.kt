@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,21 +90,32 @@ fun StudyScreen(
     viewModel: StudyViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.state.collectAsState()
-    var selectedMode by remember { mutableIntStateOf(MODE_READING) }
+    val selectedMode = state.selectedMode
     val currentTitle = studyModes[selectedMode].title
 
+    // 模式切换（用户点击导航栏）
+    var userSwitchedMode by remember { mutableStateOf(false) }
     LaunchedEffect(selectedMode) {
-        when (selectedMode) {
-            MODE_CHOICE -> viewModel.enterChoiceMode()
-            MODE_SPELLING -> { /* 拼写由选义完成自动进入 */ }
+        if (userSwitchedMode) {
+            when (selectedMode) {
+                MODE_CHOICE -> viewModel.enterChoiceMode()
+                MODE_SPELLING -> { /* 拼写由选义完成自动进入 */ }
+            }
+            userSwitchedMode = false
         }
     }
+
+    // 检测设置变化
+    LaunchedEffect(Unit) { viewModel.checkSettingsChanged() }
 
     when {
         state.isLoading -> LoadingScreen(onClose, currentTitle)
         state.noBook -> NoBookScreen(onClose, currentTitle)
         state.isFinished -> FinishedScreen(state, onClose, currentTitle)
-        else -> StudyGroupScreen(state, viewModel, onClose, currentTitle, backdrop, selectedMode) { selectedMode = it }
+        else -> StudyGroupScreen(state, viewModel, onClose, currentTitle, backdrop, selectedMode) {
+            userSwitchedMode = true
+            viewModel.switchMode(it)
+        }
     }
 }
 
@@ -175,6 +185,9 @@ private fun StudyGroupScreen(
         }
     }
 
+    // 进度文字的单位
+    val unitLabel = if (byWord) "词" else "组"
+
     StudyScaffold(
         onClose = {
             viewModel.saveProgress()
@@ -194,7 +207,6 @@ private fun StudyGroupScreen(
             when (selectedMode) {
                 MODE_READING -> {
                     if (byWord) {
-                        // 按词模式：上一词/下一词
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (readingWordIndex > 0) {
                                 Button(onClick = { readingWordIndex-- }, modifier = Modifier.weight(1f).height(56.dp), cornerRadius = 16.dp,
@@ -213,16 +225,15 @@ private fun StudyGroupScreen(
                             val isFirst = viewModel.isFirstGroup; val isLast = viewModel.isLastGroup
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 if (!isFirst) Button(onClick = { viewModel.prevGroup() }, modifier = Modifier.weight(1f).height(56.dp), cornerRadius = 16.dp,
-                                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceVariant, contentColor = MiuixTheme.colorScheme.onSurface)) { Text("上一词", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface) }
+                                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceVariant, contentColor = MiuixTheme.colorScheme.onSurface)) { Text("上一组", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface) }
                                 Button(onClick = { viewModel.nextGroup() }, modifier = Modifier.weight(1f).height(56.dp), cornerRadius = 16.dp,
-                                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) { Text(if (isLast) "重新开始" else "下一词", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary) }
+                                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) { Text(if (isLast) "重新开始" else "下一组", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary) }
                             }
                         }
                     }
                 }
                 MODE_CHOICE -> {
                     if (state.currentPhase == StudyPhase.KNOW) {
-                        // 认识/不认识预判
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Button(onClick = { viewModel.judgeUnknown() }, modifier = Modifier.weight(1f).height(56.dp), cornerRadius = 16.dp,
                                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceVariant, contentColor = MiuixTheme.colorScheme.onSurface)) {
@@ -234,7 +245,6 @@ private fun StudyGroupScreen(
                             }
                         }
                     } else if (state.choiceWords.isEmpty() && state.spellingWords.isNotEmpty()) {
-                        // 选义完成，有拼写词
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Button(onClick = { onModeSelected(MODE_SPELLING) }, modifier = Modifier.fillMaxWidth().height(56.dp), cornerRadius = 16.dp,
                                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) {
@@ -251,7 +261,6 @@ private fun StudyGroupScreen(
                     }
                 }
                 MODE_SPELLING -> {
-                    // 拼写：下一词 = 提交当前输入（回车或点击都提交）
                     if (state.spellingWords.isEmpty() && state.choiceWords.isNotEmpty()) {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Button(onClick = { onModeSelected(MODE_CHOICE) }, modifier = Modifier.fillMaxWidth().height(56.dp), cornerRadius = 16.dp,
@@ -282,7 +291,12 @@ private fun StudyGroupScreen(
         }
     ) {
         Spacer(modifier = Modifier.height(8.dp))
-        val progressText = if (selectedMode == MODE_READING) "${displayStart}组~${displayEnd}组 · 第${state.currentGroupIndex + 1}组" else "${displayStart}组~${displayEnd}组"
+        // 进度文字：按词时显示"词"，按组时显示"组"
+        val progressText = if (selectedMode == MODE_READING) {
+            "${displayStart}${unitLabel}~${displayEnd}${unitLabel} · 第${if (byWord) readingWordIndex + 1 else state.currentGroupIndex + 1}${unitLabel}"
+        } else {
+            "${displayStart}${unitLabel}~${displayEnd}${unitLabel}"
+        }
         Text(progressText, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 rangeStartValue = displayStart.toString(); rangeEndValue = displayEnd.toString(); showRangeDialog = true }, textAlign = TextAlign.Center)
@@ -291,7 +305,11 @@ private fun StudyGroupScreen(
             MODE_READING -> {
                 if (byWord) {
                     val word = readingWords.getOrNull(readingWordIndex)
-                    if (word != null) StudyReadingWordCard(word, speak)
+                    if (word != null) {
+                        // 找到该单词所在组，显示主词+派生词
+                        val parentGroup = state.groups.find { g -> g.entries.any { it.id == word.id } }
+                        StudyReadingWordCard(word, parentGroup?.entries ?: emptyList(), speak)
+                    }
                 } else {
                     val group = state.groups.getOrNull(state.currentGroupIndex)
                     if (group != null) StudyGroupCard(group, speak, state.favoriteWordIds) { viewModel.toggleFavorite(it.id, it.word, it.phonetic, it.definition) }
@@ -322,13 +340,13 @@ private fun StudyGroupScreen(
         Spacer(modifier = Modifier.height(16.dp))
     }
 
-    // 范围编辑对话框
+    // 范围编辑对话框（按词/按组自适应标题）
     OverlayDialog(show = showRangeDialog, title = "学习范围", onDismissRequest = { showRangeDialog = false }) {
         val startState = remember { TextFieldState(displayStart.toString()) }; val endState = remember { TextFieldState(displayEnd.toString()) }
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text("共 ${state.totalGroupsInBook} 组，输入起始和终止组数", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            Spacer(modifier = Modifier.height(16.dp)); Text("起始组", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(startState, Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(12.dp)); Text("终止组", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(endState, Modifier.fillMaxWidth())
+            Text("共 ${if (byWord) state.groups.sumOf { it.entries.count { e -> e.isMainWord } } else state.totalGroupsInBook} ${unitLabel}，输入起始和终止${unitLabel}数", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Spacer(modifier = Modifier.height(16.dp)); Text("起始${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(startState, Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(12.dp)); Text("终止${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(endState, Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(16.dp))
             Row {
                 Button(onClick = { showRangeDialog = false }, modifier = Modifier.weight(1f).height(48.dp), cornerRadius = 14.dp, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceVariant, contentColor = MiuixTheme.colorScheme.onSurface)) { Text("取消", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface) }
@@ -339,20 +357,43 @@ private fun StudyGroupScreen(
     }
 }
 
-// ===== 阅读模式（按词）：单词大居中，音标释义分行 =====
+// ===== 阅读模式（按词）：单词大居中 + 派生词 =====
 @Composable
-private fun StudyReadingWordCard(word: WordEntryEntity, onSpeak: (String) -> Unit) {
-    Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 24.dp, vertical = 48.dp)) {
+private fun StudyReadingWordCard(word: WordEntryEntity, groupEntries: List<WordEntryEntity>, onSpeak: (String) -> Unit) {
+    val derivatives = groupEntries.filter { !it.isMainWord }
+    Card(cornerRadius = 16.dp, insideMargin = PaddingValues(horizontal = 24.dp, vertical = 32.dp)) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // 主词
             Text(word.word, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
                 modifier = Modifier.clickable { onSpeak(word.word) })
             if (word.phonetic.isNotBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(word.phonetic, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, textAlign = TextAlign.Center)
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(word.definition, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            // 派生词
+            if (derivatives.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
+                derivatives.forEach { d ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(d.word, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface, modifier = Modifier.clickable { onSpeak(d.word) })
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("派生", fontSize = 10.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                            val detailLine = listOf(d.phonetic, d.definition).filter { it.isNotBlank() }.joinToString("  ")
+                            if (detailLine.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(detailLine, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
