@@ -105,9 +105,6 @@ fun StudyScreen(
         }
     }
 
-    // 检测设置变化
-    LaunchedEffect(Unit) { viewModel.checkSettingsChanged() }
-
     when {
         state.isLoading -> LoadingScreen(onClose, currentTitle)
         state.noBook -> NoBookScreen(onClose, currentTitle)
@@ -229,7 +226,7 @@ private fun StudyGroupScreen(
                             }
                             Button(onClick = { readingWordIndex = (readingWordIndex + 1) % readingWords.size }, modifier = Modifier.weight(1f).height(56.dp), cornerRadius = 16.dp,
                                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) {
-                                Text("下一词", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary)
+                                Text(if (readingWordIndex >= readingWords.size - 1) "重新开始" else "下一词", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary)
                             }
                         }
                     } else {
