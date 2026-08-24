@@ -22,3 +22,8 @@ app/build/
 # 临时
 .capture/
 *.log
+
+# ADB 调试临时文件
+screen.png
+view.xml
+words.db*
