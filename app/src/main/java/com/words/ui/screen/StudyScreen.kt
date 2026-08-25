@@ -99,11 +99,14 @@ fun StudyScreen(
         if (userSwitchedMode) {
             when (selectedMode) {
                 MODE_CHOICE -> viewModel.enterChoiceMode()
-                MODE_SPELLING -> { /* 拼写由选义完成自动进入 */ }
+                MODE_SPELLING -> viewModel.enterSpellingMode()
             }
             userSwitchedMode = false
         }
     }
+
+    // 每次进入学习页重新加载（删进度/改设置后能生效；有会话则恢复）
+    LaunchedEffect(Unit) { viewModel.loadSession() }
 
     when {
         state.isLoading -> LoadingScreen(onClose, currentTitle)

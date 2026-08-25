@@ -289,6 +289,28 @@ class StudyViewModel(
         )
     }
 
+    /** 进入拼写模式：确保有拼写词，输入框始终显示 */
+    fun enterSpellingMode() {
+        val s = _state.value
+        // 已有拼写词且正在拼写阶段，不重复进入
+        if (s.currentPhase == StudyPhase.SPELLING && s.spellingWords.isNotEmpty()) return
+        val hadSpelling = s.spellingWords.isNotEmpty()
+        val words = when {
+            hadSpelling -> s.spellingWords
+            s.choiceWords.isNotEmpty() -> s.choiceWords.shuffled()
+            else -> s.groups.flatMap { it.entries }.shuffled()
+        }
+        _state.value = s.copy(
+            currentPhase = StudyPhase.SPELLING,
+            spellingWords = words,
+            choiceWords = if (hadSpelling) s.choiceWords else emptyList(),
+            currentWordIndex = 0,
+            spellingResult = SpellingResult.NONE,
+            spellingConsecutiveWrong = 0,
+            selectedMode = 2
+        )
+    }
+
     /** 认识：+1点，跳下一个 */
     fun judgeKnown() {
         val s = _state.value
