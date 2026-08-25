@@ -27,3 +27,6 @@ app/build/
 screen.png
 view.xml
 words.db*
+drive_study.py
+screen*.png
+words_list.txt
