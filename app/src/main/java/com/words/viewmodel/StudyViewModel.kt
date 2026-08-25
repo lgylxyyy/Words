@@ -44,6 +44,8 @@ data class StudyUiState(
     // 拼写模式
     val spellingResult: SpellingResult = SpellingResult.NONE,
     val spellingConsecutiveWrong: Int = 0,
+    // 每词拼写累计错误次数（≥3 次拼对也不通过，送回选义）
+    val spellingWrongCount: Map<Long, Int> = emptyMap(),
     // 词级进度
     val wordProgress: Map<Long, Int> = emptyMap(),
     val choiceWords: List<WordEntryEntity> = emptyList(),
@@ -78,9 +80,11 @@ class StudyViewModel(
     private var lastReviewCount = 0
     private var lastHighlightMainWord = true
     private var lastShuffleReading = false
+    // A6 修复：标记设置观察器是否已建立首次基准（冷启动时不介入避免清会话）
+    private var baselineSet = false
 
     init {
-        loadSession()
+        // A7 修复：不再在 init 里调 loadSession()（由 StudyScreen 的 LaunchedEffect(Unit) 调用，避免首进跑两遍）
         // 实时观察生词本：收藏状态始终与生词本一致（跨页面/跨词书）
         viewModelScope.launch {
             savedWordRepository.observeSavedWordIds().collectLatest { ids ->
@@ -106,7 +110,15 @@ class StudyViewModel(
                     lastShuffleReading = settings.shuffleReading
                 }
                 // 学习数量/单位变化 → 重新加载会话
-                if (settings.groupsPerSession != lastGroupsPerSession ||
+                // A6 修复：首次发射（cold-start，baselineSet=false）只建立基准、不介入，
+                //         避免与 loadSession 竞争清掉已保存会话；loadSession 完成后才设为已建基准
+                val isBaselineFirst = !baselineSet
+                if (isBaselineFirst) {
+                    // 尚未由 loadSession 完成过：仅记录为基准，不触发 reload
+                    lastGroupsPerSession = settings.groupsPerSession
+                    lastStudyUnit = settings.studyUnit
+                    lastReviewCount = settings.reviewCount
+                } else if (settings.groupsPerSession != lastGroupsPerSession ||
                     settings.studyUnit != lastStudyUnit ||
                     settings.reviewCount != lastReviewCount) {
                     settingsRepository.setSessionState(null)
@@ -126,7 +138,9 @@ class StudyViewModel(
             _state.value = _state.value.copy(isLoading = true, isFinished = false)
             val settings = getSettings()
             val book = repository.getActiveBook()
-            if (book == null) { _state.value = _state.value.copy(isLoading = false, noBook = true); return@launch }
+            if (book == null) { _state.value = _state.value.copy(isLoading = false, noBook = true); baselineSet = true; return@launch }
+            // A6 修复：loadSession 执行完即建立设置基准，观察器后续变化才触发 reload
+            baselineSet = true
 
             // 尝试恢复保存的会话
             val sessionJson = settingsRepository.getSessionState()
@@ -205,6 +219,7 @@ class StudyViewModel(
             passedCount = 0, totalCount = allWords.size,
             wordRounds = emptyMap(), wordWrongCount = emptyMap(),
             currentPhase = StudyPhase.READING, spellingConsecutiveWrong = 0,
+            spellingWrongCount = emptyMap(),
             knowWords = emptyList(), knowIndex = 0,
             choiceOptions = emptyList(), choiceCorrectIndex = 0, choiceSelectedIndex = -1
         )
@@ -278,11 +293,22 @@ class StudyViewModel(
     val currentKnowWord: WordEntryEntity?
         get() = _state.value.knowWords.getOrNull(_state.value.knowIndex)
 
-    /** 进入选义模式：先做认识/不认识预判 */
+    /** 进入选义模式。 */
     fun enterChoiceMode() {
         val s = _state.value
-        // 已经在选义/拼写阶段，不重复进入
-        if (s.currentPhase == StudyPhase.CHOICE || s.currentPhase == StudyPhase.SPELLING) return
+        // A3/A4 修复：已在 KNOW 阶段不重复进入（避免重置进度）
+        if (s.currentPhase == StudyPhase.KNOW) return
+        // 已在选义阶段（4选1或已显示\"去拼写\"）不重复进入
+        if (s.currentPhase == StudyPhase.CHOICE) return
+        // A5 修复：从拼写切回选义时，保留已有选义队列，只切回阶段
+        if (s.currentPhase == StudyPhase.SPELLING) {
+            _state.value = s.copy(currentPhase = StudyPhase.CHOICE, currentWordIndex = 0,
+                choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1,
+                selectedMode = 1)
+            initChoiceOptions()
+            return
+        }
+        // 从阅读进入：先做认识/不认识预判
         val words = s.groups.flatMap { it.entries }.toMutableList().shuffled()
         _state.value = s.copy(
             currentPhase = StudyPhase.KNOW,
@@ -291,6 +317,7 @@ class StudyViewModel(
             wordProgress = emptyMap(), passedCount = 0, totalCount = words.size,
             choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1,
             spellingWords = emptyList(), spellingConsecutiveWrong = 0,
+            spellingWrongCount = emptyMap(),
             selectedMode = 1
         )
     }
@@ -423,7 +450,7 @@ class StudyViewModel(
         if (newDots >= 3) {
             newChoiceWords.removeAt(s.currentWordIndex)
             newSpellingWords.add(word)
-            newPassed++
+            // A1: 不在此刻 +1，passedCount 只在拼写真正通过时累加
         } else {
             if (newChoiceWords.size > 1) {
                 newChoiceWords.removeAt(s.currentWordIndex)
@@ -458,36 +485,63 @@ class StudyViewModel(
                 _state.value = s.copy(currentWordIndex = 0)
                 return
             }
-            val currentDots = s.wordProgress[word.id] ?: 0
-            val newDots = (currentDots + 1).coerceAtMost(3)
-            val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = newDots }
-            val newSpelling = s.spellingWords.toMutableList().also { it.removeAt(s.currentWordIndex) }
-            // 拼写通过 → 同时从 choiceWords 移除（强制通过选义）
-            val newChoice = s.choiceWords.toMutableList().also { it.removeAll { c -> c.id == word.id } }
-            var newPassed = s.passedCount + 1
-            // 如果 choiceWords 也移除了词，额外计数
-            if (s.choiceWords.any { it.id == word.id }) newPassed++
+            val wrongCount = s.spellingWrongCount[word.id] ?: 0
+            val newSpelling = s.spellingWords.toMutableList()
 
-            if (newSpelling.isEmpty()) {
-                if (newChoice.isNotEmpty()) {
-                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
-                        passedCount = newPassed, currentPhase = StudyPhase.CHOICE, currentWordIndex = 0,
-                        spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
-                        choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1)
-                    initChoiceOptions()
+            if (wrongCount < 3) {
+                // 错误 <3 次：拼对一次即通过
+                newSpelling.removeAt(s.currentWordIndex)
+                val newChoiceDone = s.choiceWords.toMutableList().also { it.removeAll { c -> c.id == word.id } }
+                // A1 修复：passedCount 只在拼写真正通过时 +1（选义满点不再提前计）
+                val newPassed = s.passedCount + 1
+                val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = 3 }
+                val newWrongSpell = s.spellingWrongCount.toMutableMap().also { it.remove(word.id) }
+
+                if (newSpelling.isEmpty()) {
+                    if (newChoiceDone.isNotEmpty()) {
+                        // 拼写队列用完但还有选义词 → 显示"去选义"
+                        _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoiceDone,
+                            passedCount = newPassed, currentPhase = StudyPhase.CHOICE, currentWordIndex = 0,
+                            spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
+                            choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1,
+                            spellingWrongCount = newWrongSpell)
+                        initChoiceOptions()
+                    } else {
+                        _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoiceDone,
+                            passedCount = newPassed, isFinished = true, spellingWrongCount = newWrongSpell)
+                        viewModelScope.launch { clearSessionState() }
+                    }
                 } else {
-                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
-                        passedCount = newPassed, isFinished = true)
-                    viewModelScope.launch { clearSessionState() }
+                    val nextIdx = s.currentWordIndex.coerceAtMost(newSpelling.size - 1)
+                    _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoiceDone,
+                        currentWordIndex = nextIdx, passedCount = newPassed,
+                        spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
+                        spellingWrongCount = newWrongSpell)
                 }
             } else {
-                val nextIdx = s.currentWordIndex.coerceAtMost(newSpelling.size - 1)
-                _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoice,
-                    currentWordIndex = nextIdx, passedCount = newPassed,
-                    spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0)
+                // 错误 ≥3 次：拼对也不通过，送回选义（重置该词选义点数）
+                newSpelling.removeAt(s.currentWordIndex)
+                val newChoiceBack = s.choiceWords.toMutableList().also { it.add(word) }
+                val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = 0 }
+                val newRounds = s.wordRounds.toMutableMap().also { it[word.id] = (it[word.id] ?: 0) + 1 }
+                val newWrong = s.wordWrongCount.toMutableMap().also { it[word.id] = (it[word.id] ?: 0) + 1 }
+                val newWrongSpell = s.spellingWrongCount.toMutableMap().also { it.remove(word.id) }
+
+                _state.value = s.copy(
+                    wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoiceBack,
+                    currentPhase = StudyPhase.CHOICE, currentWordIndex = 0,
+                    spellingResult = SpellingResult.NONE, spellingConsecutiveWrong = 0,
+                    choiceResult = ChoiceResult.NONE, choiceSelectedIndex = -1,
+                    wordRounds = newRounds, wordWrongCount = newWrong, spellingWrongCount = newWrongSpell
+                )
+                initChoiceOptions()
             }
         } else {
-            _state.value = s.copy(spellingResult = SpellingResult.WRONG, spellingConsecutiveWrong = s.spellingConsecutiveWrong + 1)
+            _state.value = s.copy(
+                spellingResult = SpellingResult.WRONG,
+                spellingConsecutiveWrong = s.spellingConsecutiveWrong + 1,
+                spellingWrongCount = s.spellingWrongCount.toMutableMap().also { it[word.id] = (it[word.id] ?: 0) + 1 }
+            )
         }
     }
 
@@ -580,6 +634,11 @@ class StudyViewModel(
         s.wordWrongCount.forEach { (k, v) -> ww.put(k.toString(), v) }
         o.put("wordWrongCount", ww)
 
+        // 每词拼写累计错误次数（≥3 次送回选义，需持久化以支持中断恢复）
+        val sww = JSONObject()
+        s.spellingWrongCount.forEach { (k, v) -> sww.put(k.toString(), v) }
+        o.put("spellingWrongCount", sww)
+
         return o.toString()
     }
 
@@ -601,13 +660,14 @@ class StudyViewModel(
             }
             if (groups.isEmpty()) return null
 
-            // 恢复单词列表
+            // 恢复单词列表（B1 修复：按保存时的顺序恢复，而非 filter 去重导致顺序丢失）
             val allWords = groups.flatMap { it.entries }
-            fun restoreWords(arr: JSONArray): List<WordEntryEntity> {
-                val ids = mutableSetOf<Long>()
-                for (i in 0 until arr.length()) ids.add(arr.getLong(i))
-                return allWords.filter { it.id in ids }
-            }
+            val idToWord = allWords.associateBy { it.id }
+
+            // 用 `associateBy` 按保存顺序恢复单词；仅保留还在词书中的词（词可能被删）
+            fun restoreWords(arr: JSONArray): List<WordEntryEntity> =
+                (0 until arr.length())
+                    .mapNotNull { idToWord[arr.getLong(it)] }
 
             val wpJson = o.getJSONObject("wordProgress")
             val wordProgress = mutableMapOf<Long, Int>()
@@ -620,6 +680,11 @@ class StudyViewModel(
             val wwJson = o.optJSONObject("wordWrongCount") ?: JSONObject()
             val wordWrongCount = mutableMapOf<Long, Int>()
             for (k in wwJson.keys()) wordWrongCount[k.toLong()] = wwJson.getInt(k)
+
+            // 恢复每词拼写累计错误次数（≥3 次送回选义）
+            val swwJson = o.optJSONObject("spellingWrongCount") ?: JSONObject()
+            val spellingWrongCount = mutableMapOf<Long, Int>()
+            for (k in swwJson.keys()) spellingWrongCount[k.toLong()] = swwJson.getInt(k)
 
             val bookDefinitions = repository.getAllDefinitions(book.id)
 
@@ -657,6 +722,7 @@ class StudyViewModel(
                 totalCount = o.optInt("totalCount", allWords.size),
                 wordRounds = wordRounds,
                 wordWrongCount = wordWrongCount,
+                spellingWrongCount = spellingWrongCount,
                 bookDefinitions = bookDefinitions
             )
         } catch (_: Exception) {
