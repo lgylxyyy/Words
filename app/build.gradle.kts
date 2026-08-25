@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // 版本管理规则：每次代码改动后必须更新 versionName（major.minor.patch）
-        versionCode = 30
-        versionName = "1.9.6"
+        versionCode = 31
+        versionName = "1.9.7"
         vectorDrawables {
             useSupportLibrary = true
         }

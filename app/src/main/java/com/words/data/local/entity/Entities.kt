@@ -138,7 +138,11 @@ data class StudySettingsEntity(
     val studyWeekdayEnd: Int = 7,            // 星期几结束背（1=周一…7=周日）
     val dailyPlanStart: Int = 0,             // 今日计划起始组索引（0 基），跨天自动推进
     val dailyPlanDay: Int = 0,               // 最近一次自动推进时的 epoch 日（Unix 天数）
-    val dailyPlanDone: Boolean = true        // 今日批次是否已背完（推进前检查，未背完则先提醒）
+    val dailyPlanDone: Boolean = true,       // 今日批次是否已背完（推进前检查，未背完则先提醒）
+    // v1.9.6 通知管理（学习提醒）
+    val notificationEnabled: Boolean = false, // 是否开启每日学习提醒通知
+    val notificationHour: Int = 20,           // 提醒小时（0-23）
+    val notificationMinute: Int = 0           // 提醒分钟（0-59）
 )
 
 /**

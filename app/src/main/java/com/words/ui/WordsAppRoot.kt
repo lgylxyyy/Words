@@ -34,6 +34,7 @@ import com.words.ui.screen.StatsScreen
 import com.words.ui.screen.StudyScreen
 import com.words.ui.screen.settings.AboutPage
 import com.words.ui.screen.settings.BookDetailPage
+import com.words.ui.screen.settings.NotificationSettingsPage
 import com.words.ui.screen.settings.SettingsScreen
 import com.words.ui.screen.settings.StudySettingsPage
 import com.words.ui.screen.settings.ThemePage
@@ -180,6 +181,7 @@ fun WordsAppRoot() {
                                 }
                                 Routes.SETTINGS_STUDY -> StudySettingsPage(onBack = { closeTopPage() })
                                 Routes.SETTINGS_THEME -> ThemePage(onBack = { closeTopPage() })
+                                Routes.SETTINGS_NOTIFICATION -> NotificationSettingsPage(onBack = { closeTopPage() })
                                 Routes.SETTINGS_ABOUT -> AboutPage(onBack = { closeTopPage() })
                                 else -> {}
                             }

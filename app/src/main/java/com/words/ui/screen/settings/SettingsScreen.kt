@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Reply
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Translate
 import top.yukonga.miuix.kmp.icon.extended.Tune
@@ -91,6 +92,18 @@ fun SettingsScreen(
                 summary = "管理和背诵收藏的单词",
                 startAction = { Icon(MiuixIcons.Favorites, null, Modifier.padding(end = 16.dp)) },
                 onClick = { onNavigateTo(Routes.SAVED_WORDS) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 通知管理
+        Card {
+            ArrowPreference(
+                title = "通知管理",
+                summary = "学习提醒通知与每日提醒时间",
+                startAction = { Icon(MiuixIcons.Reply, null, Modifier.padding(end = 16.dp)) },
+                onClick = { onNavigateTo(Routes.SETTINGS_NOTIFICATION) }
             )
         }
 

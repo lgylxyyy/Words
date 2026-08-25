@@ -100,4 +100,16 @@ class StudySettingsRepository(
         val s = getSettings()
         dao.update(s.copy(dailyPlanStart = start, dailyPlanDay = day, dailyPlanDone = done))
     }
+
+    // ===== 通知管理（v1.9.6 学习提醒）=====
+
+    suspend fun setNotificationEnabled(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(notificationEnabled = enabled))
+    }
+
+    suspend fun setNotificationTime(hour: Int, minute: Int) {
+        val s = getSettings()
+        dao.update(s.copy(notificationHour = hour.coerceIn(0, 23), notificationMinute = minute.coerceIn(0, 59)))
+    }
 }

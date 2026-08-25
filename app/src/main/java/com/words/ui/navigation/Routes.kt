@@ -14,6 +14,7 @@ object Routes {
     const val SETTINGS_STUDY = "settings/study"                  // 学习设置（二级）
     const val SETTINGS_THEME = "settings/theme"                  // 深色模式（二级）
     const val SETTINGS_ABOUT = "settings/about"                  // 关于（二级）
+    const val SETTINGS_NOTIFICATION = "settings/notification"     // 通知管理（二级）
 
     // 学习相关
     const val STUDY = "study"                                    // 学习页（起始组 + 模式）

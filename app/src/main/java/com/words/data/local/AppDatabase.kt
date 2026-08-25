@@ -104,6 +104,9 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanStart INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanDay INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanDone INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN notificationEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN notificationHour INTEGER NOT NULL DEFAULT 20")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN notificationMinute INTEGER NOT NULL DEFAULT 0")
             }
         }
 

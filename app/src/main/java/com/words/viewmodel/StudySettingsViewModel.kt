@@ -44,4 +44,10 @@ class StudySettingsViewModel(
     fun setWeeklyPlanEnabled(enabled: Boolean) = viewModelScope.launch { repository.setWeeklyPlanEnabled(enabled) }
 
     fun setStudyWeekday(start: Int, end: Int) = viewModelScope.launch { repository.setStudyWeekday(start, end) }
+
+    // ===== 通知管理（v1.9.6 学习提醒）=====
+
+    fun setNotificationEnabled(enabled: Boolean) = viewModelScope.launch { repository.setNotificationEnabled(enabled) }
+
+    fun setNotificationTime(hour: Int, minute: Int) = viewModelScope.launch { repository.setNotificationTime(hour, minute) }
 }
