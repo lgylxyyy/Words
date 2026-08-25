@@ -32,7 +32,8 @@ class AppContainer(private val app: WordsApp) {
             database.wordEntryDao(),
             database.wordMasteryDao(),
             database.learningProgressDao(),
-            database.savedWordDao()
+            database.savedWordDao(),
+            database.studySettingsDao()
         )
     }
 

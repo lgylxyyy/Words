@@ -279,11 +279,12 @@ private fun StudyGroupScreen(
                             }
                         }
                     } else if (state.spellingWords.isNotEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Button(onClick = {
                                 val text = spellingInput.text.toString()
-                                viewModel.spellingSubmit(text)
+                                // 先清空输入再提交，避免提交后 TextField 被销毁时再编辑 state
                                 spellingInput.edit { replace(0, length, "") }
+                                viewModel.spellingSubmit(text)
                             }, modifier = Modifier.fillMaxWidth().height(56.dp), cornerRadius = 16.dp,
                                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) {
                                 Text("下一词", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary)
@@ -292,11 +293,9 @@ private fun StudyGroupScreen(
                     }
                 }
             }
-            // 底部胶囊导航栏（拼写时键盘弹出，隐藏）
-            if (selectedMode != MODE_SPELLING) {
-                Box(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.BottomCenter) {
-                    StudyModeNavigationBar(backdrop = backdrop, selectedTab = selectedMode, onTabSelected = onModeSelected)
-                }
+            // 底部胶囊导航栏（始终显示，拼写时键盘弹出会覆盖它）
+            Box(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.BottomCenter) {
+                StudyModeNavigationBar(backdrop = backdrop, selectedTab = selectedMode, onTabSelected = onModeSelected)
             }
         }
     ) {
@@ -530,8 +529,9 @@ private fun StudySpellingCard(word: WordEntryEntity, result: SpellingResult, con
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     onKeyboardAction = {
                         val text = inputState.text.toString()
-                        onSubmit(text)
+                        // 先清空再提交：提交可能触发页面切换销毁 TextField，先清避免编辑已销毁的 state
                         inputState.edit { replace(0, length, "") }
+                        onSubmit(text)
                     },
                     lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine)
             }

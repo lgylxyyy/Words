@@ -18,7 +18,8 @@ class WordBookRepository(
     private val wordEntryDao: WordEntryDao,
     private val wordMasteryDao: WordMasteryDao,
     private val learningProgressDao: LearningProgressDao,
-    private val savedWordDao: SavedWordDao
+    private val savedWordDao: SavedWordDao,
+    private val studySettingsDao: StudySettingsDao
 ) {
     fun observeBooks(): Flow<List<WordBookEntity>> = wordBookDao.observeAll()
 
@@ -58,6 +59,7 @@ class WordBookRepository(
             wordEntryDao.deleteByBook(bookId)
             wordGroupDao.deleteByBook(bookId)
             wordBookDao.deleteById(bookId)
+            clearSessionState()
         }
     }
 
@@ -66,7 +68,14 @@ class WordBookRepository(
         db.withTransaction {
             wordMasteryDao.deleteByBook(bookId)
             learningProgressDao.deleteByBook(bookId)
+            clearSessionState()
         }
+    }
+
+    /** 清除已保存的学习会话状态（删进度/删词书后旧会话失效）。 */
+    private suspend fun clearSessionState() {
+        val settings = studySettingsDao.get() ?: return
+        studySettingsDao.update(settings.copy(sessionState = null))
     }
 
     /**

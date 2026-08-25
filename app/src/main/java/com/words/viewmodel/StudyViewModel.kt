@@ -131,6 +131,16 @@ class StudyViewModel(
                     lastStudyUnit = settings.studyUnit
                     lastReviewCount = settings.reviewCount
                     _state.value = restored.copy(isLoading = false)
+                    // 恢复后修正阶段一致性：
+                    // 1. 拼写已空但有选义词 → 回到选义（修正"去选义"错误状态）
+                    // 2. 选义阶段 → 重新生成4个选项
+                    if (restored.currentPhase == StudyPhase.SPELLING &&
+                        restored.spellingWords.isEmpty() && restored.choiceWords.isNotEmpty()) {
+                        _state.value = _state.value.copy(currentPhase = StudyPhase.CHOICE, currentWordIndex = 0)
+                        initChoiceOptions()
+                    } else if (restored.currentPhase == StudyPhase.CHOICE && restored.choiceWords.isNotEmpty()) {
+                        initChoiceOptions()
+                    }
                     return@launch
                 }
             }
@@ -415,6 +425,11 @@ class StudyViewModel(
         if (text.isBlank()) return
         val correct = text.equals(word.word, ignoreCase = true)
         if (correct) {
+            // 防御：索引越界保护（会话恢复可能产生不一致的索引/列表）
+            if (s.currentWordIndex !in s.spellingWords.indices) {
+                _state.value = s.copy(currentWordIndex = 0)
+                return
+            }
             val currentDots = s.wordProgress[word.id] ?: 0
             val newDots = (currentDots + 1).coerceAtMost(3)
             val newProgress = s.wordProgress.toMutableMap().also { it[word.id] = newDots }
