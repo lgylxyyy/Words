@@ -12,6 +12,7 @@ import com.words.viewmodel.ReviewViewModel
 import com.words.viewmodel.SavedWordsViewModel
 import com.words.viewmodel.StudySettingsViewModel
 import com.words.viewmodel.StudyViewModel
+import com.words.viewmodel.StatsViewModel
 import com.words.viewmodel.WordBookViewModel
 
 /**
@@ -93,6 +94,14 @@ object AppViewModelProvider {
             ReviewViewModel(
                 container.studyRepository,
                 getReviewCount = { container.studySettingsRepository.getSettings().reviewCount }
+            )
+        }
+        initializer {
+            StatsViewModel(
+                container.studyRecordRepository,
+                container.studySettingsRepository,
+                container.studyRepository,
+                getSettings = { container.studySettingsRepository.getSettings() }
             )
         }
     }

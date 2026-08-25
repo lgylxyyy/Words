@@ -3,7 +3,6 @@ package com.words.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,7 +68,6 @@ import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.extended.Rename
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.Backdrop
 
@@ -181,9 +179,6 @@ private fun StudyGroupScreen(
         displayEnd = state.startGroup + state.groups.size
         displayCurrent = state.currentGroupIndex + 1
     }
-    var showRangeDialog by remember { mutableStateOf(false) }
-    var rangeStartValue by remember { mutableStateOf("") }
-    var rangeEndValue by remember { mutableStateOf("") }
     val showFavButton = selectedMode != MODE_READING
     val currentWord = viewModel.currentWord
     val isFav = currentWord?.id?.let { it in state.favoriteWordIds } ?: false
@@ -310,8 +305,7 @@ private fun StudyGroupScreen(
             "${displayStart}${unitLabel}~${displayEnd}${unitLabel}"
         }
         Text(progressText, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                rangeStartValue = displayStart.toString(); rangeEndValue = displayEnd.toString(); showRangeDialog = true }, textAlign = TextAlign.Center)
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(20.dp))
         when (selectedMode) {
             MODE_READING -> {
@@ -354,21 +348,14 @@ private fun StudyGroupScreen(
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
-    }
-
-    // 范围编辑对话框（按词/按组自适应标题）
-    OverlayDialog(show = showRangeDialog, title = "学习范围", onDismissRequest = { showRangeDialog = false }) {
-        val startState = remember { TextFieldState(displayStart.toString()) }; val endState = remember { TextFieldState(displayEnd.toString()) }
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text("共 ${if (byWord) state.groups.sumOf { it.entries.size } else state.totalGroupsInBook} ${unitLabel}，输入起始和终止${unitLabel}数", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            Spacer(modifier = Modifier.height(16.dp)); Text("起始${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(startState, Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(12.dp)); Text("终止${unitLabel}", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary); Spacer(modifier = Modifier.height(4.dp)); TextField(endState, Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(16.dp))
-            Row {
-                Button(onClick = { showRangeDialog = false }, modifier = Modifier.weight(1f).height(48.dp), cornerRadius = 14.dp, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.surfaceVariant, contentColor = MiuixTheme.colorScheme.onSurface)) { Text("取消", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Button(onClick = { viewModel.reloadRange(startState.text.toString().toIntOrNull() ?: displayStart, endState.text.toString().toIntOrNull() ?: displayEnd); showRangeDialog = false }, modifier = Modifier.weight(1f).height(48.dp), cornerRadius = 14.dp, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.primary, contentColor = MiuixTheme.colorScheme.onPrimary)) { Text("确定", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onPrimary) }
-            }
+        // v1.9.5 每日计划提醒（休息日 / 前一天未背完）
+        val planReminder = state.planReminder
+        if (planReminder != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(planReminder, style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                textAlign = TextAlign.Center)
         }
     }
 }

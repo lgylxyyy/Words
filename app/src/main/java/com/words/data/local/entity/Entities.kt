@@ -131,7 +131,14 @@ data class StudySettingsEntity(
     val sessionState: String? = null,    // JSON: 会话状态
     val highlightMainWord: Boolean = true, // 按组阅读时主词加粗突出；按词模式下无效
     val shuffleReading: Boolean = false,  // 按词阅读时打乱顺序；按组模式下无效
-    val preferSynonym: Boolean = false    // 选义干扰项优先用同组派生词释义
+    val preferSynonym: Boolean = false,  // 选义干扰项优先用同组派生词释义
+    // v1.9.5 每日学习计划（按星期自动更新范围）
+    val weeklyPlanEnabled: Boolean = false, // 是否启用每日计划（开启后按星期自动推进学习范围）
+    val studyWeekdayStart: Int = 1,          // 星期几开始背（1=周一…7=周日）
+    val studyWeekdayEnd: Int = 7,            // 星期几结束背（1=周一…7=周日）
+    val dailyPlanStart: Int = 0,             // 今日计划起始组索引（0 基），跨天自动推进
+    val dailyPlanDay: Int = 0,               // 最近一次自动推进时的 epoch 日（Unix 天数）
+    val dailyPlanDone: Boolean = true        // 今日批次是否已背完（推进前检查，未背完则先提醒）
 )
 
 /**

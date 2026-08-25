@@ -35,6 +35,8 @@ class StudyRecordRepository(
         )
     }
 
+    suspend fun getByDate(date: String): StudyRecordEntity? = dao.getByDate(date)
+
     suspend fun getAll(): List<StudyRecordEntity> = dao.getAll()
 
     suspend fun getBetween(from: String, to: String): List<StudyRecordEntity> = dao.getBetween(from, to)

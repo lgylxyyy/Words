@@ -123,6 +123,33 @@ fun StudySettingsPage(
             )
         }
 
+        // ── 每日学习计划（v1.9.5 按星期自动推进）──
+        SmallTitle(text = "每日计划", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
+        Card {
+            SwitchPreference(
+                title = "启用每日计划",
+                summary = "开启后每天自动推进学习范围，按星期安排背诵与休息",
+                checked = current?.weeklyPlanEnabled ?: false,
+                onCheckedChange = { viewModel.setWeeklyPlanEnabled(it) }
+            )
+        }
+        if (current?.weeklyPlanEnabled == true) {
+            Card {
+                RadioButtonPreference(
+                    title = "周一至周五",
+                    summary = "周一~周五背诵，周六日休息",
+                    selected = (current.studyWeekdayStart == 1 && current.studyWeekdayEnd == 5),
+                    onClick = { viewModel.setStudyWeekday(1, 5) }
+                )
+                RadioButtonPreference(
+                    title = "周一至周日",
+                    summary = "每天背诵，无休息日",
+                    selected = (current.studyWeekdayStart == 1 && current.studyWeekdayEnd == 7),
+                    onClick = { viewModel.setStudyWeekday(1, 7) }
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         Card {

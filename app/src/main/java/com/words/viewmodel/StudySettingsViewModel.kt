@@ -38,4 +38,10 @@ class StudySettingsViewModel(
     fun setShuffleReading(enabled: Boolean) = viewModelScope.launch { repository.setShuffleReading(enabled) }
 
     fun setPreferSynonym(enabled: Boolean) = viewModelScope.launch { repository.setPreferSynonym(enabled) }
+
+    // ===== 每日学习计划（v1.9.5）=====
+
+    fun setWeeklyPlanEnabled(enabled: Boolean) = viewModelScope.launch { repository.setWeeklyPlanEnabled(enabled) }
+
+    fun setStudyWeekday(start: Int, end: Int) = viewModelScope.launch { repository.setStudyWeekday(start, end) }
 }

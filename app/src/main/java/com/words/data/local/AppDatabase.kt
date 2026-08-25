@@ -19,7 +19,7 @@ import com.words.data.local.entity.*
         StudySettingsEntity::class,
         StudyRecordEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "words.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build().also { instance = it }
             }
         }
@@ -95,6 +95,18 @@ abstract class AppDatabase : RoomDatabase() {
         /**
          * v5→v6：study_settings 增加 preferSynonym 列（选义干扰项优先同组派生词）。
          */
+        /** v6→v7：study_settings 增加每日学习计划字段（weeklyPlanEnabled / 星期范围 / 每日推进）。 */
+        private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN weeklyPlanEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN studyWeekdayStart INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN studyWeekdayEnd INTEGER NOT NULL DEFAULT 7")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanStart INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanDay INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE study_settings ADD COLUMN dailyPlanDone INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE study_settings ADD COLUMN preferSynonym INTEGER NOT NULL DEFAULT 0")

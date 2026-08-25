@@ -83,4 +83,21 @@ class StudySettingsRepository(
         val s = getSettings()
         dao.update(s.copy(preferSynonym = enabled))
     }
+
+    // ===== 每日学习计划（v1.9.5）=====
+
+    suspend fun setWeeklyPlanEnabled(enabled: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(weeklyPlanEnabled = enabled))
+    }
+
+    suspend fun setStudyWeekday(start: Int, end: Int) {
+        val s = getSettings()
+        dao.update(s.copy(studyWeekdayStart = start.coerceIn(1, 7), studyWeekdayEnd = end.coerceIn(1, 7)))
+    }
+
+    suspend fun setDailyPlanStart(start: Int, day: Int, done: Boolean) {
+        val s = getSettings()
+        dao.update(s.copy(dailyPlanStart = start, dailyPlanDay = day, dailyPlanDone = done))
+    }
 }

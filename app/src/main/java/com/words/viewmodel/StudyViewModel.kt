@@ -57,7 +57,12 @@ data class StudyUiState(
     val wordRounds: Map<Long, Int> = emptyMap(),
     val wordWrongCount: Map<Long, Int> = emptyMap(),
     // 整本词书所有非空释义（选义选项补充源）
-    val bookDefinitions: List<String> = emptyList()
+    val bookDefinitions: List<String> = emptyList(),
+    // v1.9.5 每日学习计划：休息日/待背完提醒文案（空=无提醒）
+    val planReminder: String? = null,
+    val isRestDay: Boolean = false,   // 今日是否为休息日
+    val dailyPlanStart: Int = 0,      // 本次（今日）计划起始组索引
+    val dailyPlanCount: Int = 0       // 本次（今日）计划组数
 )
 
 enum class StudyPhase { READING, KNOW, CHOICE, SPELLING }
@@ -173,14 +178,60 @@ class StudyViewModel(
         }
     }
 
+    /**
+     * v1.9.5 每日学习计划：计算今日应学习的组范围并推进每日进度。
+     * @return 起始组索引（0 基）
+     */
+    private suspend fun resolveDailyPlan(settings: StudySettingsEntity): Int {
+        // 未启用每日计划：从 0 开始（保持原行为）
+        if (!settings.weeklyPlanEnabled) {
+            _state.value = _state.value.copy(planReminder = null, isRestDay = false, dailyPlanCount = settings.groupsPerSession)
+            return 0
+        }
+        val book = repository.getActiveBook() ?: return 0
+        val today = java.time.LocalDate.now()
+        val weekday = today.dayOfWeek.value        // 1=周一 … 7=周日
+        val epochDay = today.toEpochDay().toInt()  // 距 Unix 纪元的天数
+        val isStudyDay = weekday in settings.studyWeekdayStart..settings.studyWeekdayEnd
+
+        val dayChanged = settings.dailyPlanDay != epochDay
+        var start = settings.dailyPlanStart
+        var reminder: String? = null
+
+        if (!isStudyDay) {
+            // 休息日：不推进，沿用上次范围，仅提示今天休息
+            _state.value = _state.value.copy(planReminder = "今天（星期${weekday}）是休息日，不安排新词。", isRestDay = true, dailyPlanStart = start, dailyPlanCount = settings.groupsPerSession)
+            return start
+        }
+
+        // 今天是学习日，且跨天：自动推进到下一批
+        if (dayChanged) {
+            if (settings.dailyPlanDone) {
+                // 前一批已背完 → 正常推进 groupsPerSession 组
+                start += settings.groupsPerSession
+                _state.value = _state.value.copy(planReminder = null, isRestDay = false, dailyPlanStart = start, dailyPlanCount = settings.groupsPerSession)
+                settingsRepository.setDailyPlanStart(start, epochDay, done = false)
+            } else {
+                // 前一批还没背完 → 先提醒背完前面的，再继续今天的
+                val prevStart = settings.dailyPlanStart
+                val prevCount = settings.groupsPerSession
+                reminder = "昨天的词组（第${prevStart + 1}~${prevStart + prevCount}组）还没背完，请先把它背完，再继续今天的任务。"
+                _state.value = _state.value.copy(planReminder = reminder, isRestDay = false, dailyPlanStart = prevStart, dailyPlanCount = prevCount)
+            }
+        }
+        return start
+    }
+
     private suspend fun loadGroups(bookId: Long, settings: StudySettingsEntity) {
         val book = repository.getActiveBook() ?: return
         val isByWord = settings.studyUnit == "word"
         val targetCount = settings.groupsPerSession
+        // v1.9.5 每日计划：起始组由 plan 决定
+        val planStart = resolveDailyPlan(settings)
         Log.d("StudyVM", "loadGroups: studyUnit=${settings.studyUnit} highlight=${settings.highlightMainWord} shuffle=${settings.shuffleReading} groupsPerSession=$targetCount isByWord=$isByWord")
 
         // 按组模式：直接取 N 组；按词模式：取足够多的组，然后裁剪到 N 个词
-        val rawGroups = repository.buildSession(bookId, 0, if (isByWord) book.totalGroups else targetCount)
+        val rawGroups = repository.buildSession(bookId, planStart, if (isByWord) book.totalGroups - planStart else targetCount)
         val groups = if (isByWord) {
             val result = mutableListOf<StudyGroup>()
             var wordCount = 0
@@ -208,7 +259,7 @@ class StudyViewModel(
         _state.value = _state.value.copy(
             groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
             isLoading = false, noBook = false, bookName = book.name,
-            startGroup = 0, totalGroupsInBook = book.totalGroups,
+            startGroup = planStart, totalGroupsInBook = book.totalGroups,
             studyUnit = settings.studyUnit, selectedMode = 0,
             highlightMainWord = settings.highlightMainWord,
             shuffleReading = settings.shuffleReading,
@@ -223,36 +274,6 @@ class StudyViewModel(
             knowWords = emptyList(), knowIndex = 0,
             choiceOptions = emptyList(), choiceCorrectIndex = 0, choiceSelectedIndex = -1
         )
-    }
-
-    fun reloadRange(start: Int, end: Int) {
-        viewModelScope.launch {
-            val book = repository.getActiveBook() ?: return@launch
-            val safeStart = (start - 1).coerceIn(0, book.totalGroups - 1)
-            val count = end.coerceIn(start, book.totalGroups) - safeStart
-            if (count <= 0) return@launch
-            val settings = getSettings()
-            _state.value = _state.value.copy(isLoading = true)
-            settingsRepository.setSessionState(null)
-            val groups = repository.buildSession(book.id, safeStart, count)
-            val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
-            val bookDefinitions = repository.getAllDefinitions(book.id)
-            lastGroupsPerSession = count
-            // favoriteWordIds 由 init 观察器实时维护
-            _state.value = _state.value.copy(
-                groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
-                isLoading = false, bookName = book.name,
-                startGroup = safeStart, totalGroupsInBook = book.totalGroups,
-                studyUnit = settings.studyUnit, preferSynonym = settings.preferSynonym, bookDefinitions = bookDefinitions,
-                choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
-                wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
-                passedCount = 0, totalCount = allWords.size,
-                wordRounds = emptyMap(), wordWrongCount = emptyMap(),
-                currentPhase = StudyPhase.READING, spellingConsecutiveWrong = 0,
-                knowWords = emptyList(), knowIndex = 0,
-                choiceOptions = emptyList(), choiceCorrectIndex = 0, choiceSelectedIndex = -1
-            )
-        }
     }
 
     // ===== 模式切换 =====
@@ -509,7 +530,11 @@ class StudyViewModel(
                     } else {
                         _state.value = s.copy(wordProgress = newProgress, spellingWords = newSpelling, choiceWords = newChoiceDone,
                             passedCount = newPassed, isFinished = true, spellingWrongCount = newWrongSpell)
-                        viewModelScope.launch { clearSessionState() }
+                        viewModelScope.launch {
+                            // v1.9.5 每日计划：本批已背完 → 标记今日完成，供下一天自动推进
+                            clearSessionState()
+                            markDailyPlanDone()
+                        }
                     }
                 } else {
                     val nextIdx = s.currentWordIndex.coerceAtMost(newSpelling.size - 1)
@@ -587,6 +612,11 @@ class StudyViewModel(
                 repository.finishSession(bookId = book.id, groupsStudied = s.groups.size, wordsStudied = s.groups.sumOf { it.entries.size },
                     mode = settings.studyMode, lastGroupIndex = s.startGroup + s.groups.size - 1, totalGroups = book.totalGroups)
             }
+            // v1.9.5 每日计划：本批已背完 → 标记今日完成，供下一天自动推进
+            if (s.isFinished) {
+                val settings = getSettings()
+                settingsRepository.setDailyPlanStart(settings.dailyPlanStart, settings.dailyPlanDay, done = true)
+            }
             clearSessionState()
             _state.value = _state.value.copy(isFinished = true)
         }
@@ -594,6 +624,13 @@ class StudyViewModel(
 
     private suspend fun clearSessionState() {
         settingsRepository.setSessionState(null)
+    }
+
+    /** v1.9.5 每日计划：标记今日批次已背完（供下一天自动推进），仅在学习批次真正完成时调用。 */
+    private suspend fun markDailyPlanDone() {
+        if (!getSettings().weeklyPlanEnabled) return
+        val s = getSettings()
+        settingsRepository.setDailyPlanStart(s.dailyPlanStart, s.dailyPlanDay, done = true)
     }
 
     private fun serializeSessionState(s: StudyUiState): String {
