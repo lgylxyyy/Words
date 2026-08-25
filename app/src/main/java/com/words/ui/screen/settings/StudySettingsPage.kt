@@ -82,7 +82,8 @@ fun StudySettingsPage(
         }
 
         // ── 学习数量 ──
-        SmallTitle(text = "学习设置", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
+        // 复习点：原"学习设置"小标题与页面标题同名为用户，改为"学习数量"以区分类别
+        SmallTitle(text = "学习数量", insideMargin = PaddingValues(start = 14.dp, top = 16.dp, bottom = 8.dp))
         Card {
             SliderPreference(
                 title = if (isByGroup) "每次学习组数" else "每次学习单词量",
@@ -155,7 +156,7 @@ fun StudySettingsPage(
         Card {
             SwitchPreference(
                 title = "拼写自动朗读",
-                summary = "拼写模式下输入前自动朗读单词（仅按词模式生效）",
+                summary = "拼写模式下输入前自动朗读要拼写的单词",
                 checked = current?.autoPronounce ?: true,
                 onCheckedChange = { viewModel.setAutoPronounce(it) }
             )
