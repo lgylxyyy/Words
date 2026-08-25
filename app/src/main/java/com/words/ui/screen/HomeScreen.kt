@@ -88,7 +88,7 @@ fun HomeScreen(
             icon = MiuixIcons.Refresh,
             label = "复习",
             onClick = {
-                // Phase 3：双层队列复习
+                onNavigateTo(com.words.ui.navigation.Routes.REVIEW)
             }
         )
 

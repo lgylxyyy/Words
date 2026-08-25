@@ -28,6 +28,7 @@ import com.words.di.AppViewModelProvider
 import com.words.ui.component.CapsuleNavigationBar
 import com.words.ui.navigation.Routes
 import com.words.ui.screen.HomeScreen
+import com.words.ui.screen.ReviewScreen
 import com.words.ui.screen.SavedWordsScreen
 import com.words.ui.screen.StatsScreen
 import com.words.ui.screen.StudyScreen
@@ -162,6 +163,7 @@ fun WordsAppRoot() {
                             when (entry.route) {
                                 Routes.SAVED_WORDS -> SavedWordsScreen(onBack = { closeTopPage() }, backdrop = backdrop)
                                 Routes.STUDY -> StudyScreen(onClose = { closeTopPage() }, backdrop = backdrop)
+                                Routes.REVIEW -> ReviewScreen(onClose = { closeTopPage() })
                                 Routes.SETTINGS_WORD_BOOK -> WordBookPage(
                                     onBack = { closeTopPage() },
                                     onOpenDetail = { id -> openSubPage(Routes.BOOK_DETAIL, id) }

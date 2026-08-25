@@ -68,6 +68,9 @@ interface WordEntryDao {
     @Query("SELECT * FROM word_entries WHERE groupId = :groupId ORDER BY id ASC")
     suspend fun getByGroup(groupId: Long): List<WordEntryEntity>
 
+    @Query("SELECT * FROM word_entries WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): WordEntryEntity?
+
     @Query("SELECT * FROM word_entries WHERE word = :word LIMIT 1")
     suspend fun getByWord(word: String): WordEntryEntity?
 
@@ -106,6 +109,21 @@ interface WordMasteryDao {
 
     @Query("DELETE FROM word_mastery WHERE bookId = :bookId")
     suspend fun deleteByBook(bookId: Long)
+
+    /**
+     * 到期复习队列（v4）：isOfficial（选义+拼写都通过）且 nextReviewTime <= now，
+     * 按到期时间升序取 limit 条。
+     */
+    @Query(
+        """
+        SELECT * FROM word_mastery
+        WHERE bookId = :bookId AND choicePassed = 1 AND spellingPassed = 1
+          AND nextReviewTime > 0 AND nextReviewTime <= :now
+        ORDER BY nextReviewTime ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getDueReviews(bookId: Long, limit: Int, now: Long): List<WordMasteryEntity>
 }
 
 @Dao
