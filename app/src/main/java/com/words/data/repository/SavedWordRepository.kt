@@ -3,6 +3,7 @@ package com.words.data.repository
 import com.words.data.local.dao.SavedWordDao
 import com.words.data.local.entity.SavedWordEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * 生词本 Repository：收藏/移除、背诵连续通过计数（达 2 自动移除）。
@@ -11,6 +12,10 @@ class SavedWordRepository(
     private val dao: SavedWordDao
 ) {
     fun observeAll(): Flow<List<SavedWordEntity>> = dao.observeAll()
+
+    /** 实时观察所有已收藏单词的 wordId 集合（跨词书，不按 bookId 过滤）。 */
+    fun observeSavedWordIds(): Flow<Set<Long>> =
+        dao.observeAll().map { list -> list.mapNotNull { it.wordId }.toSet() }
 
     /**
      * 收藏一个单词；已在生词本中返回 false。

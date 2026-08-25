@@ -10,7 +10,7 @@ import com.words.data.repository.StudyRepository
 import com.words.data.repository.StudySettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import android.util.Log
 import org.json.JSONArray
@@ -81,6 +81,12 @@ class StudyViewModel(
 
     init {
         loadSession()
+        // 实时观察生词本：收藏状态始终与生词本一致（跨页面/跨词书）
+        viewModelScope.launch {
+            savedWordRepository.observeSavedWordIds().collectLatest { ids ->
+                _state.value = _state.value.copy(favoriteWordIds = ids)
+            }
+        }
         // 持续观察设置变化，自动重新加载
         viewModelScope.launch {
             settingsRepository.observe().collect { settings ->
@@ -179,16 +185,16 @@ class StudyViewModel(
             result
         } else rawGroups
 
-        val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
         val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
         // 整本词书的释义，供选义选项补充
         val bookDefinitions = repository.getAllDefinitions(bookId)
         // 清空旧会话状态
         settingsRepository.setSessionState(null)
+        // favoriteWordIds 由 init 观察器实时维护，这里不手动取
         _state.value = _state.value.copy(
             groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
             isLoading = false, noBook = false, bookName = book.name,
-            favoriteWordIds = favorites, startGroup = 0, totalGroupsInBook = book.totalGroups,
+            startGroup = 0, totalGroupsInBook = book.totalGroups,
             studyUnit = settings.studyUnit, selectedMode = 0,
             highlightMainWord = settings.highlightMainWord,
             shuffleReading = settings.shuffleReading,
@@ -214,14 +220,14 @@ class StudyViewModel(
             _state.value = _state.value.copy(isLoading = true)
             settingsRepository.setSessionState(null)
             val groups = repository.buildSession(book.id, safeStart, count)
-            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
             val allWords = groups.flatMap { it.entries }.toMutableList().shuffled()
             val bookDefinitions = repository.getAllDefinitions(book.id)
             lastGroupsPerSession = count
+            // favoriteWordIds 由 init 观察器实时维护
             _state.value = _state.value.copy(
                 groups = groups, currentGroupIndex = 0, currentWordIndex = 0,
                 isLoading = false, bookName = book.name,
-                favoriteWordIds = favorites, startGroup = safeStart, totalGroupsInBook = book.totalGroups,
+                startGroup = safeStart, totalGroupsInBook = book.totalGroups,
                 studyUnit = settings.studyUnit, preferSynonym = settings.preferSynonym, bookDefinitions = bookDefinitions,
                 choiceResult = ChoiceResult.NONE, spellingResult = SpellingResult.NONE,
                 wordProgress = emptyMap(), choiceWords = allWords, spellingWords = emptyList(),
@@ -486,20 +492,21 @@ class StudyViewModel(
     }
 
     // ===== 收藏 =====
+    // 收藏状态由 init 中的观察器实时同步，这里只改 DB
     fun toggleFavoriteFromTitleBar() {
         val word = currentWord ?: return
         viewModelScope.launch {
             val s = _state.value
-            if (word.id in s.favoriteWordIds) { savedWordRepository.remove(word.id); _state.value = s.copy(favoriteWordIds = s.favoriteWordIds - word.id) }
-            else { savedWordRepository.add(word.word, word.phonetic, word.definition, word.id, bookId = null); _state.value = s.copy(favoriteWordIds = s.favoriteWordIds + word.id) }
+            if (word.id in s.favoriteWordIds) savedWordRepository.removeByWordId(word.id)
+            else savedWordRepository.add(word.word, word.phonetic, word.definition, word.id, bookId = null)
         }
     }
 
     fun toggleFavorite(wordId: Long, word: String, phonetic: String, definition: String) {
         viewModelScope.launch {
             val s = _state.value
-            if (wordId in s.favoriteWordIds) { savedWordRepository.remove(wordId); _state.value = s.copy(favoriteWordIds = s.favoriteWordIds - wordId) }
-            else { savedWordRepository.add(word, phonetic, definition, wordId, bookId = null); _state.value = s.copy(favoriteWordIds = s.favoriteWordIds + wordId) }
+            if (wordId in s.favoriteWordIds) savedWordRepository.removeByWordId(wordId)
+            else savedWordRepository.add(word, phonetic, definition, wordId, bookId = null)
         }
     }
 
@@ -614,7 +621,6 @@ class StudyViewModel(
             val wordWrongCount = mutableMapOf<Long, Int>()
             for (k in wwJson.keys()) wordWrongCount[k.toLong()] = wwJson.getInt(k)
 
-            val favorites = savedWordRepository.observeAll().first().mapNotNull { it.wordId }.toSet()
             val bookDefinitions = repository.getAllDefinitions(book.id)
 
             val restoredPhase = try { StudyPhase.valueOf(o.getString("currentPhase")) } catch (_: Exception) { StudyPhase.READING }
@@ -626,7 +632,7 @@ class StudyViewModel(
                 noBook = false,
                 isFinished = false,
                 bookName = bookName,
-                favoriteWordIds = favorites,
+                // favoriteWordIds 由 init 观察器实时维护
                 startGroup = startGroup,
                 totalGroupsInBook = totalGroupsInBook,
                 studyUnit = o.optString("studyUnit", "group"),

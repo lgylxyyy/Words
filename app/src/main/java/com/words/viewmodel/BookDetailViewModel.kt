@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * 词书详情页状态。
@@ -33,6 +34,16 @@ class BookDetailViewModel(
     private val _state = MutableStateFlow(BookDetailUiState())
     val state: StateFlow<BookDetailUiState> = _state.asStateFlow()
 
+    init {
+        // 实时观察生词本：收藏状态 = 生词本实时内容（跨词书，不按 bookId 过滤）
+        // 这样无论从哪里收藏/取消，详情页收藏标记始终与生词本一致
+        viewModelScope.launch {
+            savedWordRepository.observeSavedWordIds().collectLatest { ids ->
+                _state.value = _state.value.copy(favoriteWordIds = ids)
+            }
+        }
+    }
+
     fun load(bookId: Long) {
         viewModelScope.launch {
             val book = wordBookRepository.getBook(bookId)
@@ -45,12 +56,11 @@ class BookDetailViewModel(
             val ordered = groups.map { g ->
                 g.copy(entries = g.entries.sortedBy { !it.isMainWord })
             }
-            val favorites = savedWordRepository.getSavedWordIdsByBook(bookId)
+            // favoriteWordIds 由 init 中的观察器实时维护，这里不再手动取
             _state.value = _state.value.copy(
                 bookId = bookId,
                 bookName = book.name,
                 groups = ordered,
-                favoriteWordIds = favorites,
                 isLoading = false
             )
         }
@@ -80,16 +90,13 @@ class BookDetailViewModel(
         }
     }
 
-    /** 切换某单词的收藏状态。 */
+    /** 切换某单词的收藏状态。收藏状态由 init 观察器实时同步，这里只改 DB。 */
     fun toggleFavorite(entry: WordEntryEntity) {
         val s = _state.value
         viewModelScope.launch {
             val isFav = entry.id in s.favoriteWordIds
             if (isFav) {
                 savedWordRepository.removeByWordId(entry.id)
-                _state.value = _state.value.copy(
-                    favoriteWordIds = s.favoriteWordIds - entry.id
-                )
             } else {
                 savedWordRepository.add(
                     word = entry.word,
@@ -98,10 +105,8 @@ class BookDetailViewModel(
                     wordId = entry.id,
                     bookId = s.bookId
                 )
-                _state.value = _state.value.copy(
-                    favoriteWordIds = s.favoriteWordIds + entry.id
-                )
             }
+            // favoriteWordIds 由观察器自动更新，无需手动回写
         }
     }
 

@@ -50,11 +50,9 @@ class WordBookRepository(
         wordBookDao.rename(bookId, newName)
     }
 
-    /** 删除词书及其全部数据（条目/组/掌握度/进度/生词）。 */
+    /** 删除词书及其全部数据（条目/组/掌握度/进度），但保留生词本收藏。 */
     suspend fun deleteBook(bookId: Long) {
         db.withTransaction {
-            val saved = savedWordDao.getAllByBook(bookId)
-            saved.forEach { savedWordDao.deleteById(it.id) }
             wordMasteryDao.deleteByBook(bookId)
             wordEntryDao.deleteByBook(bookId)
             wordGroupDao.deleteByBook(bookId)
