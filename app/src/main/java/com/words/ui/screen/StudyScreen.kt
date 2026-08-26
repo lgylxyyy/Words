@@ -332,7 +332,8 @@ private fun StudyGroupScreen(
                 } else {
                     val word = viewModel.currentWord
                     if (word != null) StudyChoiceCard(word, state.choiceOptions, state.choiceCorrectIndex, state.choiceResult, state.choiceSelectedIndex, viewModel.wordDots(word.id), speak) { viewModel.chooseAnswer(it) }
-                    else if (state.choiceWords.isEmpty() && state.spellingWords.isNotEmpty()) {
+                    // 仅当真正处于选义阶段且选义队列已选完时才显示"选义完成"，避免拼写阶段误触发
+                    else if (state.currentPhase == StudyPhase.CHOICE && state.choiceWords.isEmpty() && state.spellingWords.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(32.dp))
                         Text("选义完成！共 ${state.passedCount} 词通过", style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     }
